@@ -4,8 +4,6 @@ W3RD is the CRM and backend for a family of niche lead-generation sites, the pro
 
 Public acquisition sites live in their own repositories. Each site is a static Astro, HTMX, and Alpine.js site. W3RD is the shared application those sites call: it receives applications, keeps the client record, and carries approved work through delivery. The product UI in this repository is Inertia, React, TypeScript, and Tailwind. Application data lives in one Postgres store.
 
-The organization is the privacy boundary. A person works in one organization at a time and sees that organization's information only. [`specs/001-single-db-tenancy`](specs/001-single-db-tenancy/spec.md) defines that boundary.
-
 ## Lead generation backend
 
 Niche sites collect interest from a specific audience. W3RD is their common backend.

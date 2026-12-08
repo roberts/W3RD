@@ -1,6 +1,6 @@
 # Laravel for Rust Application
 
-This is a full-stack Laravel for Rust application with an Inertia + React + TypeScript + Tailwind frontend.
+This is a full-stack Laravel for Rust application with a server-rendered Jinja + HTMX + Alpine frontend.
 
 ## Project Layout
 
@@ -34,6 +34,15 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - Write expressive, direct, idiomatic Rust. Favor clear domain names, short cohesive functions, and shallow structure over layers of indirection (no speculative repositories or abstract wrappers). Use comments sparingly—only for a non-obvious *why*, never to narrate what the code does.
 - Keep tests straightforward and focused on app behavior. Write HTTP feature tests (`app.get`, `app.post`, etc.) with subsystem fakes (`queue::fake`, `mail::fake`, etc.), and test jobs, listeners, and scheduled logic directly in their own test files. Verify changes with real tests rather than throwaway scripts, and do not test framework behavior itself.
 
+## Frontend Architecture
+
+This application prefers **server-rendered pages** using Jinja templates + HTMX + Alpine.js.
+
+- Do **not** use React, Vue, Svelte, or Inertia.js for new product UI.
+- Load the `server-rendered-frontend` skill when working on views, templates, or client interactivity.
+- The existing `inertia-frontend` skill is deprecated for this project unless a specification explicitly requires it.
+- Real-time features should use Broadcasting + Reverb and prefer triggering HTMX partial refreshes rather than large client-side frameworks.
+
 ## Skills
 
 Load the relevant skill under `.agents/skills/` when working on these areas:
@@ -44,5 +53,6 @@ Load the relevant skill under `.agents/skills/` when working on these areas:
 - `auth-and-authorization` — Session/request authentication, auth pages, `#[policy]` structs, and permission checks.
 - `queues-and-workflows` — Queued jobs, durable workflows, events, listeners, and scheduled tasks.
 - `testing-laravel-rust-apps` — Writing feature tests, database/factory/seeder setup, faking subsystems, and testing jobs and scheduled code directly.
-- `inertia-frontend` — Building Inertia v3 + React + TypeScript pages, forms, shared props, and Vite Plus assets.
+- `server-rendered-frontend` — Server-rendered Jinja templates, HTMX partials, Alpine.js sprinkles, and minimal real-time listeners.
+- `inertia-frontend` — (deprecated for this project) Building Inertia v3 + React pages. Prefer server-rendered-frontend.
 - `upgrading-laravel-rust` — Upgrading `laravel-rust` to the latest release and applying applicable changes from the bundled `docs/upgrade.md`.

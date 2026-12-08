@@ -12,4 +12,4 @@ Product UI in this repository is server-rendered.
 
 Load `.agents/skills/server-rendered-frontend/SKILL.md` before editing views or client behavior. Use `inertia-frontend` only when a specification explicitly requires it.
 
-The constitution currently still names Inertia and React as the application UI. Until that charter is amended, this file and `AGENTS.md` are the working rule for new product UI, and the charter amendment should follow.
+Constitution 2.0.0 states the same rule. The welcome route still renders the scaffold Inertia page that predates that amendment. Replace that page with a Jinja template the next time it is changed. Do not add more Inertia pages.

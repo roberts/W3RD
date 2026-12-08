@@ -1,10 +1,10 @@
 # Contract: HTTP Resources
 
-Inertia pages under `resources/js/pages/`. Handlers under `src/http/handlers/`. Guest auth pages stay the framework auth pages. These routes sit in the `web` group behind `resolve_tenant`.
+Jinja templates under `resources/views/`. Handlers under `src/http/handlers/` return a full view or an HTMX fragment. Guest auth pages stay the framework auth pages. These routes sit in the `web` group behind `resolve_tenant`.
 
 Cross-tenant and missing rows return 404. Permission denial inside the current tenant returns 403. Guests on an authenticated route follow the framework login redirect.
 
-Shared Inertia props for a signed-in user: current tenant `{ id, name, slug }`, the user's level in that tenant (`owner`, `member`, or none), and the list of `{ id, name, slug }` for active tenants where the user holds a role. The list is how the switcher works on the primary host. Member lists elsewhere do not include each person's other tenants.
+Every signed-in page receives the current tenant `{ id, name, slug }`, the user's level in that tenant (`owner`, `member`, or none), and the list of `{ id, name, slug }` for active tenants where the user holds a role. The list is how the switcher works on the primary host. The switcher posts with HTMX and swaps the page region that shows the current organization. Member lists elsewhere do not include each person's other tenants.
 
 ## Organizations
 

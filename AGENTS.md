@@ -7,13 +7,15 @@ This is a full-stack Laravel for Rust application with a server-rendered Jinja +
 - `src/app.rs` — Application configuration (`Application::configure()`), migrations, auth, routing, and middleware.
 - `src/routes/` — Route definitions (`web.rs`, `api.rs`, `channels.rs`).
 - `src/http/handlers/` — Request handlers organized by resource.
-- `src/http/middleware/` — Application middleware (including `HandleInertiaRequests`).
+- `src/http/middleware/` — Application middleware.
 - `src/models/` — Database models and factories.
 - `src/config/` — Application configuration structs.
 - `src/console/` — Console commands.
 - `src/events/` & `src/listeners/` — Application events and listeners.
 - `database/migrations/` — SQL migrations.
-- `resources/js/pages/` — Inertia React page components.
+- `resources/views/` — Jinja layouts, pages, and HTMX partials.
+- `resources/css/` — Tailwind entry.
+- `resources/js/pages/` — Leftover Inertia scaffold. Do not add product pages here.
 - `tests/` — Feature and direct component tests (`#[laravel::test]`).
 
 ## Commands

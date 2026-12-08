@@ -14,7 +14,7 @@ The PHP package is the functional source for resolution, isolation, lifecycle, c
 
 - A hand-rolled `memberships` table with an `owner`/`member` enum. Rejected because the requested user levels are Spatie roles, and a second membership store would drift from `model_has_roles`.
 - One database per tenant. Rejected by the spec, the constitution, and the PHP package.
-- Porting Filament resources. Rejected because this application UI is Inertia, React, TypeScript, and Tailwind. The Filament tenant resource becomes an Inertia resource with the same authorization rules.
+- Porting Filament resources. Rejected because this application UI is server-rendered Jinja, HTMX, and Alpine.js. The Filament tenant resource becomes Jinja templates and handlers with the same authorization rules.
 
 ## Feature map
 
@@ -37,7 +37,7 @@ The PHP package is the functional source for resolution, isolation, lifecycle, c
 | Per-tenant PHP route files `routes/tenants/{domain}.php` | Compiled registry `src/routes/tenants.rs`, keyed by slug. Rust cannot include a route file per request. |
 | `AuthorizePrimaryTenant` (`auth.primary`) aborts 404 unless current tenant id is 1 | Same middleware, used on the super-admin tenant screens. |
 | Super admin is `TENANCY_SUPER_ADMIN_EMAIL` | Same config check. It unlocks tenant administration on the primary host. It does not grant customer-data permissions in other organizations. |
-| Filament tenant CRUD | Inertia handlers `src/http/handlers/tenants.rs` and pages under `resources/js/pages/Tenants/`. |
+| Filament tenant CRUD | Handlers in `src/http/handlers/tenants.rs` and Jinja templates under `resources/views/tenants/`. HTMX returns the updated fragment. |
 | `FORCE_TENANT_DOMAIN` outside production | Same, ignored when the application environment is production. |
 
 ## Suspension column

@@ -20,15 +20,15 @@ Research decisions, the table design, the HTTP and permission contracts, and the
 
 **Language/Version**: Rust 1.99, edition 2024 (`rust-version` in `Cargo.toml`). Application crate `laravel-rust` 0.2 with `database-postgres`.
 
-**Primary Dependencies**: `laravel-rust` 0.2 (Inertia, session auth, cache, queues, events). `spatie-laravel-permission` 0.1.4 (`spatie_permission`, `TeamRole`, teams schema). Frontend: Inertia, React, TypeScript, Tailwind. Reference behavior: `roberts/laravel-singledb-tenancy` (PHP), adapted as described in [research.md](research.md).
+**Primary Dependencies**: `laravel-rust` 0.2 (Jinja views, session auth, cache, queues, events). `spatie-laravel-permission` 0.1.4 (`spatie_permission`, `TeamRole`, teams schema). Frontend: Jinja templates, HTMX, Alpine.js, and Tailwind. Reference behavior: `roberts/laravel-singledb-tenancy` (PHP), adapted as described in [research.md](research.md).
 
 **Storage**: One Postgres database. Existing `users` and `sessions` tables. New `tenants` and `invitations` tables. Spatie tables `permissions`, `roles`, `role_has_permissions`, `model_has_roles`, `model_has_permissions` created by `spatie_permission::migrate`.
 
-**Testing**: `cargo test` with `#[laravel::test]` HTTP feature tests. Subsystem fakes for mail and queue where a scenario dispatches them. Frontend `npm run types:check` and `npm run check` for the Inertia screens.
+**Testing**: `cargo test` with `#[laravel::test]` HTTP feature tests. Subsystem fakes for mail and queue where a scenario dispatches them. `npm run check` when Tailwind or the small HTMX and Alpine entry changes.
 
 **Target Platform**: Linux server. Web application plus queue worker.
 
-**Project Type**: Root-anchored Laravel Rust web application with an Inertia React UI.
+**Project Type**: Root-anchored Laravel Rust web application with a server-rendered Jinja, HTMX, and Alpine UI.
 
 **Performance Goals**: Switching organization shows the new organization's information within 2 seconds (spec SC-004). Domain resolution is cached for 3600 seconds under prefix `tenant_resolution:`. Ordinary list, search, and membership screens stay limited to the current tenant at 1,000 tenants (spec SC-007).
 
@@ -45,7 +45,7 @@ Research decisions, the table design, the HTTP and permission contracts, and the
 | I. Spec Before Implementation | Spec `001` exists and is still Draft. This command produces the plan, not code. Package parity expands spec assumptions that currently exclude domains, a platform operator, and extra roles. Implementation stays blocked until the owner accepts an amended spec. | Design artifacts cite the spec and record the expansion in [research.md](research.md). No application code was added. Gate passes for planning. |
 | II. Owner Approval Gate | Plan does not merge or deploy. | Unchanged. Super-admin screens and `tenancy:*` commands do not deploy contracts. |
 | III. Organization Privacy | The tenant is the organization. One Postgres store. | Host resolution picks the candidate tenant. Role assignment on that team is still required to read or change its rows. Foreign rows 404. Super admin administers the `tenants` table from host id 1 and does not receive customer abilities in other teams. |
-| IV. Root-Anchored Application | Feature stays in the root crate. | Models, handlers, middleware, config, console commands, events, and Inertia pages use the paths in Project Structure. `AGENTS.md` resource handlers and model-plus-policy-plus-factory files are followed. |
+| IV. Root-Anchored Application | Feature stays in the root crate. | Models, handlers, middleware, config, console commands, events, and Jinja templates use the paths in Project Structure. `AGENTS.md` resource handlers and model-plus-policy-plus-factory files are followed. |
 | V. Contract Workspaces | This feature adds no chain code. | `foundry/` and `anchor/` are not created. |
 | VI. Tests Prove Behavior | Feature tests are the proof. | [quickstart.md](quickstart.md) lists the scenarios and the commands a pull request must record. |
 | VII. Small Surface | Spatie is an imported crate, not a wrapper we write. Tenancy helpers exist because the framework has no global scope. | `src/tenancy/` holds context, cache, and the query helper for this domain. Permission tables are the crate migration. No `memberships` table beside `model_has_roles`. |
@@ -93,13 +93,14 @@ src/routes/tenants.rs              # compiled per-slug route registry
 src/routes/web.rs
 database/migrations/               # tenants, invitations, spatie migrate, team foreign keys
 database/seeders/                  # primary tenant id 1, owner and member roles
-resources/js/pages/Tenants/
-resources/js/pages/Invitations/
-resources/js/pages/Memberships/
+resources/views/layouts/app.html
+resources/views/tenants/
+resources/views/invitations/
+resources/views/memberships/
 tests/                             # feature tests named in quickstart.md
 ```
 
-**Structure Decision**: Single root Laravel Rust application. Tenant administration and the member switcher are Inertia pages in this repository. Niche acquisition sites stay in other repositories and are not part of this feature's routes. Per-tenant route files from the PHP package become a compiled registry because route tables are built with the binary.
+**Structure Decision**: Single root Laravel Rust application. Tenant administration and the member switcher are Jinja templates. HTMX swaps the fragments those screens update. Niche acquisition sites stay in other repositories and are not part of this feature's routes. Per-tenant route files from the PHP package become a compiled registry because route tables are built with the binary.
 
 ## Complexity Tracking
 

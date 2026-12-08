@@ -18,6 +18,13 @@ Sync Impact Report
   Dependent commands read this file at runtime.
 - Follow-up TODOs: none
 -->
+<!--
+Amendment 2.0.0 (2026-12-08)
+- Stack & Boundaries: product UI is server-rendered Jinja, HTMX, and Alpine.js.
+  New product UI must not use React, Vue, Svelte, or Inertia.js.
+- Previously required Inertia + React UI is no longer compliant for new work.
+- The scaffold welcome page predates this amendment.
+-->
 
 # W3RD Constitution
 
@@ -71,7 +78,9 @@ Contributors and agents MUST prefer the existing Laravel Rust patterns, a shallo
 
 ## Stack & Boundaries
 
-- The application UI MUST use Inertia, React, TypeScript, and Tailwind.
+- Product UI MUST be server-rendered Jinja templates under `resources/views/`, styled with Tailwind. HTMX MUST drive server-backed interaction. Alpine.js MUST be limited to light client-side state.
+- New product UI MUST NOT use React, Vue, Svelte, or Inertia.js.
+- Real-time product UI MUST use broadcasting and refresh the affected HTML fragment.
 - A cross-origin HTML fragment surface for external sites MUST be introduced by its own specification.
 - Public acquisition sites MUST live in other repositories. They are untrusted callers of this application. Their pages use Astro, HTMX, and Alpine.js.
 - Credentials, private keys, and other secrets MUST stay out of the repository.
@@ -106,4 +115,4 @@ Version numbers follow semantic versioning:
 
 Plans and reviews MUST check the work against these principles. Work that predates an amendment is brought into compliance by the next specification that touches it, or by an exception recorded in that specification and accepted by the owner.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-07 | **Last Amended**: 2026-12-07
+**Version**: 2.0.0 | **Ratified**: 2026-12-07 | **Last Amended**: 2026-12-08

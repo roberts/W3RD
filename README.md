@@ -2,7 +2,7 @@
 
 W3RD is the CRM and backend for a family of niche lead-generation sites, the project-management home for software engineering clients, and the multi-chain deployer for the Web3 work those clients approve.
 
-Public acquisition sites live in their own repositories. Each site is a static Astro, HTMX, and Alpine.js site. W3RD is the shared application those sites call: it receives applications, keeps the client record, and carries approved work through delivery. The product UI in this repository is Inertia, React, TypeScript, and Tailwind. Application data lives in one Postgres store.
+Public acquisition sites live in their own repositories. Each site is a static Astro, HTMX, and Alpine.js site. W3RD is the shared application those sites call: it receives applications, keeps the client record, and carries approved work through delivery. The product UI in this repository is server-rendered Jinja templates, with HTMX for server-driven interaction, Alpine.js for light client-side state, and Tailwind for styling. Application data lives in one Postgres store. The rules are in [FRONTEND_RULES.md](FRONTEND_RULES.md).
 
 ## Lead generation backend
 
@@ -54,7 +54,7 @@ npm install
 npm run dev
 ```
 
-`npm run dev` runs three processes: `cargo run` for the HTTP server, `cargo run -- queue:work` for the queue, and Vite for the Inertia frontend.
+`npm run dev` runs three processes: `cargo run` for the HTTP server, `cargo run -- queue:work` for the queue, and Vite for CSS and the small HTMX, Alpine, and Echo entry.
 
 Framework reference: [Laravel for Rust documentation](https://laravel.com/rust/docs).
 

@@ -61,4 +61,4 @@ npm run types:check
 npm run check
 ```
 
-Frontend checks apply because the tenant screens and switcher are Inertia pages.
+Run `npm run check` when Tailwind or the HTMX and Alpine entry changes. The tenant screens and switcher are Jinja templates.

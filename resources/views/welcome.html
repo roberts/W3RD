@@ -1,0 +1,36 @@
+{% extends "layouts.app" %}
+
+{% block title %}W3RD.io{% endblock %}
+
+{% block content %}
+    <div class="relative isolate flex min-h-dvh w-full min-w-0 flex-col">
+        <div class="pointer-events-none absolute inset-0 bg-glow"></div>
+
+        {% include "partials.header" %}
+
+        <main class="relative mx-auto flex w-full min-w-0 max-w-xl flex-1 flex-col justify-center px-6 py-16">
+            <p class="font-mono text-xs text-phosphor">smith@w3rd:~$ <span class="animate-caret inline-block">▮</span></p>
+            <h1 class="mt-6 max-w-md text-balance text-3xl font-medium leading-tight tracking-tight text-ink sm:text-4xl">The CRM, run by Smith.</h1>
+            <p class="mt-5 max-w-prose text-base leading-relaxed text-pretty text-mist">
+                W3RD.io keeps every niche lead and client engagement in one place. W3RD Smith, powered by Grok, takes the work from intake to delivery.
+            </p>
+
+            <ul class="mt-12 border-y border-phosphor/20 font-mono text-sm">
+                <li class="flex gap-5 border-b border-phosphor/15 py-3.5">
+                    <span class="shrink-0 text-phosphor">01</span>
+                    <span class="min-w-0 text-ink">CRM from application through delivery</span>
+                </li>
+                <li class="flex gap-5 border-b border-phosphor/15 py-3.5">
+                    <span class="shrink-0 text-phosphor">02</span>
+                    <span class="min-w-0 text-ink">One backend for every lead site</span>
+                </li>
+                <li class="flex gap-5 py-3.5">
+                    <span class="shrink-0 text-phosphor">03</span>
+                    <span class="min-w-0 text-ink">Smith on Grok, managing the queue</span>
+                </li>
+            </ul>
+        </main>
+
+        <footer class="relative mx-auto w-full min-w-0 max-w-xl px-6 pb-8 font-mono text-2xs text-mist">powered by grok</footer>
+    </div>
+{% endblock %}

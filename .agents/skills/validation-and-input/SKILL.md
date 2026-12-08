@@ -49,3 +49,17 @@ pub async fn store(Valid(form): Valid<StorePost>) -> laravel::Result<Redirect> {
     Ok(redirect!(show, &post))
 }
 ```
+
+## Showing errors in a view
+
+On a web route, failed validation redirects back and flashes the errors and the submitted input. The Jinja template reads the first message with `error('title')` and restores the field with `old('title', '')`. The `errors` map holds every message for each field. Named forms use `form_errors`.
+
+```html
+<label for="title">Title</label>
+<input id="title" name="title" value="{{ old('title', '') }}">
+{% if error('title') %}
+    <p>{{ error('title') }}</p>
+{% endif %}
+```
+
+An HTMX form keeps a real `method` and `action` so it still submits with JavaScript off. The fragment pattern is in the `server-rendered-frontend` skill. Read `docs/validation.md` before changing how a failure is rendered.

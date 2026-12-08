@@ -1,96 +1,92 @@
 ---
 name: server-rendered-frontend
-description: Builds server-rendered pages with Jinja templates, HTMX, and Alpine.js in a Laravel for Rust application. Use when creating or editing views under resources/views/, returning View or HTML fragments from handlers, adding HTMX attributes, or implementing light client-side interactivity without React/Vue/Svelte/Inertia.
+description: Builds server-rendered pages with Jinja templates, HTMX, Alpine.js, and Tailwind CSS v4 in a Laravel for Rust application. Use when creating or editing views under resources/views/, returning View or HTML fragments from handlers, styling with Tailwind, adding HTMX attributes, or implementing light client-side interactivity.
 ---
 
-# Server-Rendered Frontend (Jinja + HTMX + Alpine)
+# Server-Rendered Frontend
 
-**This skill overrides the default `inertia-frontend` skill for this project.**
+Follow [FRONTEND_RULES.md](../../../FRONTEND_RULES.md). This skill is how to build a screen in this repository.
 
-Do **not** use React, Vue, Svelte, Inertia.js, or generate files under `resources/js/pages/`. Prefer pure server-rendered HTML with progressive enhancement.
+The HTML response is the interface. A full page extends the layout. A partial update returns only the fragment HTMX swaps in. Alpine.js is for local interface state. Tailwind CSS v4 supplies the styling from tokens in `resources/css/app.css`.
 
-Consult the installed framework docs (via the `writing-laravel-rust-apps` skill and `docs-path` script) for views, templates, and broadcasting. Official references:
+Consult the installed framework docs (via the `writing-laravel-rust-apps` skill and `docs-path` script) before using a view, template, or broadcasting API. Also read:
 
-- Laravel Rust Views / Templates
+- Laravel Rust `views.md`, `templates.md`, `errors.md`, and `head.md`
 - HTMX: https://htmx.org
 - Alpine.js: https://alpinejs.dev
+- Tailwind CSS v4 theme and source detection: https://tailwindcss.com/docs
 
-## Layout
+## Files
 
-- `resources/views/` — Jinja templates (`.html` files).
-  - `layouts/` — Base layouts (e.g. `app.html`).
-  - `partials/` or feature-specific partials — Fragments returned to HTMX.
-  - Feature folders matching handlers (e.g. `posts/index.html`, `posts/partials/list.html`).
-- `resources/css/` — Tailwind CSS entry points.
-- Minimal JS entry (if needed) for HTMX + Alpine + Echo only. Keep payload small.
-- Handlers in `src/http/handlers/` return `View` or HTML fragments.
+| Path | Role |
+| --- | --- |
+| `resources/views/layouts/app.html` | Document shell. Loads the Tailwind entry with `{{ vite("resources/css/app.css") }}`. |
+| `resources/views/welcome.html` | Public landing page. Handler: `view("welcome", ())` in `src/http/handlers/welcome.rs`. |
+| `resources/views/partials/` | Markup included by pages. `partials/header.html` is `partials.header`. |
+| `resources/views/errors/4xx.html` and `errors/5xx.html` | HTML error pages. Each extends the layout and includes `errors.page`. The framework passes `status` and `message`. |
+| `resources/views/<resource>/` | Pages for that resource, matching the handler module. |
+| `resources/css/app.css` | The only Vite input until a screen needs a script. `@import "tailwindcss" source(none)` and `@source "../views"`. |
 
-## Backend-to-Frontend Conventions
+A new page extends the layout:
 
-- Return full pages with `view("resource.index", data! { ... })`.
-- For HTMX partials, return only the fragment template: `view("resource.partials.list", data! { ... })`.
-- Use the `js` filter when embedding server data into Alpine: `{{ value|js }}`.
-- Prefer HTML responses. Return JSON only for intentional API endpoints.
-- After successful form submissions that should redirect, return a redirect. For HTMX forms that stay on the same page, return the updated fragment (and set appropriate `HX-*` headers if needed for retargeting/reswapping).
-- Validation errors: return the form partial with errors so HTMX can swap it in place.
-- Keep handlers thin; extract complex logic into `src/actions/`.
+```html
+{% extends "layouts.app" %}
 
-## HTMX Patterns
+{% block title %}Organizations · W3RD.io{% endblock %}
 
-- Use `hx-get`, `hx-post`, `hx-put`, `hx-delete` for server interactions.
-- Prefer `hx-target` + `hx-swap` for partial updates (innerHTML, outerHTML, beforeend, etc.).
-- Use `hx-trigger` for events (e.g. `input changed delay:300ms`, `submit`, `revealed`).
-- Include `hx-include` or name attributes so forms send the right data.
-- For CSRF, rely on Laravel Rust's session/CSRF handling; HTMX sends cookies automatically for same-origin requests.
-- Progressive enhancement: core content and navigation should work without JavaScript.
+{% block content %}
+    {% include "partials.header" %}
+{% endblock %}
+```
 
-Example search form:
+Every path passed to `vite(...)` must be listed in `input` in `vite.config.ts`.
+
+## Handlers
+
+Return a full page with `view("resource.index", data! { ... })`. Return an HTMX fragment with `view("resource.partials.list", data! { ... })` and nothing else in that template. After a form that should leave the page, return a redirect. Return JSON only from the `api` route group.
+
+Keep handlers thin. Multi-step domain work goes in `src/actions/`.
+
+## Forms
+
+A normal form posts to the server. On validation failure the framework redirects back. The template reads the first message with `error('field')` and restores what the person typed with `old('field', '')`. The field rules and those helpers are owned by the `validation-and-input` skill.
+
+An HTMX form names its target and swap, and the success handler returns that fragment:
 
 ```html
 <form hx-get="/posts/search"
       hx-trigger="input changed delay:300ms from:#q"
       hx-target="#results"
       hx-swap="innerHTML">
-  <input id="q" name="q" type="search" placeholder="Search…">
+    <input id="q" name="q" type="search">
 </form>
 <div id="results">{% include "posts.partials.list" %}</div>
 ```
 
-## Alpine.js Sprinkles
+Same-origin HTMX sends the session cookie. Keep a real `method` and `action` on any form that must work with JavaScript off, and add `hx-*` on top of that.
 
-Use Alpine only for pure client-side state that does not require a server round-trip:
+## Alpine.js
 
-- Dropdowns, modals, toggles, local UI state
-- Simple client-side validation feedback
-- Coordinating multiple HTMX elements
+Use Alpine for state that never needs a server round trip: a menu, a dialog, a toggle, or coordinating two HTMX elements. Embed a server value with `{{ value|js }}`. When the state is server data, use HTMX.
 
-Keep Alpine components small. Prefer HTMX for anything that changes server data.
+## Tailwind
 
-## Real-time / Live Messaging
+Read `resources/css/app.css` before adding a color, font, size, animation, or background. Add a repeated design decision as an `@theme` token and use the utility it creates. Write the full class in the template. A name assembled in Jinja, such as `text-{{ color }}`, is invisible to the scanner.
 
-Use broadcasting + Reverb.
+`@keyframes` for an `--animate-*` token belong inside `@theme`.
 
-- Define broadcastable events with `#[event(broadcast(...))]`.
-- Authorize channels in `src/routes/channels.rs`.
-- On the client, use a minimal Laravel Echo + `pusher-js` setup.
-- Prefer triggering an HTMX refresh of the relevant partial when an event arrives.
-- Presence channels and client events (whispers) are allowed for online status and typing indicators.
+## Live updates
 
-## What to Avoid
-
-- Creating or editing `.tsx`, `.jsx`, `.vue`, `.svelte` files.
-- Calling `inertia::render(...)`.
-- Client-side routing or virtual DOM rendering.
-- Large JavaScript frameworks.
-- Dumping entire model collections into the page when only a partial is needed.
+When a specification adds live UI, broadcast the event and authorize the channel in `src/routes/channels.rs`. The client uses a minimal Laravel Echo setup and asks HTMX to reload the fragment that changed. Add that script entry when the screen needs it, and register it in `vite.config.ts` `input`.
 
 ## Verification
 
-- Confirm no Inertia page components were added.
-- Run `cargo test` and `cargo clippy`.
-- If CSS/JS assets changed, ensure the Vite build works.
-- Manually verify the page renders useful content with JavaScript disabled (progressive enhancement).
+- The new files are Jinja templates and, if a screen needs it, one small script entry.
+- `cargo test` asserts the words in the HTML, including an error view when the change affects errors.
+- `cargo clippy --all-targets`.
+- `npm run check` and `npm run build` when CSS or a script entry changes.
+- Open the page and use the changed flow. With JavaScript disabled, the words and the primary action are still there.
 
-## Project-Specific Notes
+## Outside this repository
 
-Public acquisition sites (Astro + HTMX + Alpine) live in separate repositories and call into this application. Keep the contract between them documented. The product UI in this repository should follow the same server-rendered + HTMX philosophy unless a specification explicitly requires otherwise.
+Public acquisition sites are separate Astro, HTMX, and Alpine.js repositories. They call this application as untrusted clients. A cross-origin fragment surface needs its own specification.

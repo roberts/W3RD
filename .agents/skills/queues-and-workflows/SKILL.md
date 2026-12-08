@@ -12,6 +12,7 @@ Consult the installed framework docs (locate via `.agents/skills/writing-laravel
 - Use a queued job (`src/jobs/`) for work that should run off the request thread with retries and durability (sending webhooks, processing uploads, generating exports).
 - Use a workflow (`src/workflows/`) for long-running multi-step processes that span hours or days, sleep between steps, or pause waiting for external callbacks/webhooks.
 - Use events (`src/events/`) and `#[listener]` functions (`src/listeners/`) to decouple side effects from a primary action (e.g., `OrderPlaced` triggering receipt email and audit logging).
+- When a signed-in page should show the result of an event, broadcast it and refresh the HTML fragment that changed. The client pattern is in the `server-rendered-frontend` skill.
 - Use `laravel::task` (`tasks.md`) for lightweight in-process concurrency that does not need crash durability or retries.
 
 ## Critical Footguns & Conventions

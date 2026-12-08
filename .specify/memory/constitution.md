@@ -23,7 +23,7 @@ Amendment 2.0.0 (2026-12-08)
 - Stack & Boundaries: product UI is server-rendered Jinja, HTMX, and Alpine.js.
   New product UI must not use React, Vue, Svelte, or Inertia.js.
 - Previously required Inertia + React UI is no longer compliant for new work.
-- The scaffold welcome page predates this amendment.
+- The welcome route renders `resources/views/welcome.html`. HTML errors render `resources/views/errors/`.
 -->
 
 # W3RD Constitution

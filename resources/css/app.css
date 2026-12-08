@@ -1,14 +1,30 @@
-@import 'tailwindcss';
+@import 'tailwindcss' source(none);
 
-@source '../js';
-
-@source not '../../src';
-@source not '../../storage';
-@source not '../../target';
+@source "../views";
 
 @theme {
-    --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+    --color-void: oklch(13.66% 0.0046 165.18);
+    --color-ink: oklch(96.74% 0.0013 286.38);
+    --color-mist: oklch(70.56% 0.0164 145.4);
+    --color-phosphor: oklch(89.27% 0.1881 154.17);
+
+    --text-2xs: 0.6875rem;
+    --text-2xs--line-height: 1rem;
+
+    --background-image-glow: radial-gradient(
+        ellipse at top,
+        color-mix(in oklab, var(--color-phosphor) 9%, transparent),
+        transparent 52%
+    );
+
+    --animate-caret: caret-blink 1.05s steps(1) infinite;
+
+    @keyframes caret-blink {
+        50% {
+            opacity: 0;
+        }
+    }
 }

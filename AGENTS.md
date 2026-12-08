@@ -13,9 +13,8 @@ This is a full-stack Laravel for Rust application with a server-rendered Jinja +
 - `src/console/` — Console commands.
 - `src/events/` & `src/listeners/` — Application events and listeners.
 - `database/migrations/` — SQL migrations.
-- `resources/views/` — Jinja layouts, pages, and HTMX partials.
-- `resources/css/` — Tailwind entry.
-- `resources/js/pages/` — Leftover Inertia scaffold. Do not add product pages here.
+- `resources/views/` — Jinja layout, pages, partials, and HTML error pages. The rules are in `FRONTEND_RULES.md`.
+- `resources/css/app.css` — Tailwind CSS v4 entry and `@theme` tokens. Vite builds this file alone until a screen needs a script.
 - `tests/` — Feature and direct component tests (`#[laravel::test]`).
 
 ## Commands
@@ -26,7 +25,7 @@ This is a full-stack Laravel for Rust application with a server-rendered Jinja +
 - Format Rust: `cargo fmt`
 - Typecheck frontend: `npm run types:check`
 - Lint/format frontend: `npm run check` / `npm run check:fix`
-- Build frontend assets: `npm run build` (or `npm run build:ssr` for SSR)
+- Build frontend assets: `npm run build`
 
 ## Conventions
 
@@ -38,12 +37,13 @@ This is a full-stack Laravel for Rust application with a server-rendered Jinja +
 
 ## Frontend Architecture
 
-This application prefers **server-rendered pages** using Jinja templates + HTMX + Alpine.js.
+The product UI is the HTML the server returns. `FRONTEND_RULES.md` is the rule. Load `server-rendered-frontend` before editing a view, the stylesheet, or client behavior.
 
-- Do **not** use React, Vue, Svelte, or Inertia.js for new product UI.
-- Load the `server-rendered-frontend` skill when working on views, templates, or client interactivity.
-- The existing `inertia-frontend` skill is deprecated for this project unless a specification explicitly requires it.
-- Real-time features should use Broadcasting + Reverb and prefer triggering HTMX partial refreshes rather than large client-side frameworks.
+- A full page extends `layouts.app`. A partial update returns only the fragment HTMX swaps in.
+- Server data changes through HTMX. Alpine.js is for a menu, a dialog, or a toggle.
+- A broadcast refreshes the fragment that changed.
+- Style with the Tailwind CSS v4 tokens in `resources/css/app.css`. Write every class name in full.
+- Add a script entry only when a screen needs HTMX, Alpine.js, or Echo. React, Vue, Svelte, and Inertia.js are not part of this application.
 
 ## Skills
 
@@ -55,6 +55,5 @@ Load the relevant skill under `.agents/skills/` when working on these areas:
 - `auth-and-authorization` — Session/request authentication, auth pages, `#[policy]` structs, and permission checks.
 - `queues-and-workflows` — Queued jobs, durable workflows, events, listeners, and scheduled tasks.
 - `testing-laravel-rust-apps` — Writing feature tests, database/factory/seeder setup, faking subsystems, and testing jobs and scheduled code directly.
-- `server-rendered-frontend` — Server-rendered Jinja templates, HTMX partials, Alpine.js sprinkles, and minimal real-time listeners.
-- `inertia-frontend` — (deprecated for this project) Building Inertia v3 + React pages. Prefer server-rendered-frontend.
+- `server-rendered-frontend` — How to build a screen: Jinja pages and fragments, HTMX, Alpine.js, and Tailwind CSS v4. The rules are in `FRONTEND_RULES.md`.
 - `upgrading-laravel-rust` — Upgrading `laravel-rust` to the latest release and applying applicable changes from the bundled `docs/upgrade.md`.

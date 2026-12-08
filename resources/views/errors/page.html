@@ -1,0 +1,11 @@
+<div class="relative isolate flex min-h-dvh w-full min-w-0 flex-col">
+    <div class="pointer-events-none absolute inset-0 bg-glow"></div>
+
+    {% include "partials.header" %}
+
+    <main class="relative mx-auto flex w-full min-w-0 max-w-xl flex-1 flex-col justify-center px-6 py-16">
+        <p class="font-mono text-xs text-phosphor">smith@w3rd:~$ <span class="animate-caret inline-block">▮</span></p>
+        <h1 class="mt-6 font-mono text-3xl font-medium tracking-tight text-ink">{{ status }}</h1>
+        <p class="mt-5 max-w-prose text-base leading-relaxed text-pretty text-mist">{{ message }}</p>
+    </main>
+</div>

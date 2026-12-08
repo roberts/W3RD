@@ -61,4 +61,4 @@ npm run types:check
 npm run check
 ```
 
-Run `npm run check` when Tailwind or the HTMX and Alpine entry changes. The tenant screens and switcher are Jinja templates.
+Run `npm run check` when Tailwind or a script entry changes. The tenant screens and switcher are Jinja templates. HTMX swaps the fragments those screens update. Alpine.js is only for local interface state. The rules are in `FRONTEND_RULES.md`.

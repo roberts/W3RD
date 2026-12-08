@@ -1,15 +1,47 @@
 # Frontend Rules
 
-Product UI in this repository is server-rendered.
+The page a browser receives is the product UI. Laravel Rust renders that HTML on the server. Scripts may enhance a page. They do not own the data, the navigation, or the words.
 
-- Render pages with Laravel Rust Jinja templates under `resources/views/`.
-- Use HTMX for dynamic, server-driven behavior. Return the updated HTML fragment from the handler.
-- Use Alpine.js only for light client-side state: dropdowns, modals, toggles, and local UI.
-- Use Broadcasting, Reverb, and a minimal Laravel Echo client for real-time updates. Prefer an HTMX refresh of the affected partial when an event arrives.
-- Do not add React, Vue, Svelte, or Inertia.js for new product UI. Do not add files under `resources/js/pages/` or call `inertia::render(...)`.
-- Core content and navigation must still be useful with JavaScript disabled.
-- Public acquisition sites stay in their own Astro + HTMX + Alpine repositories. Document the contract when this application serves them.
+Constitution 2.0.0 requires this. The public landing page is `resources/views/welcome.html`. HTML errors render `resources/views/errors/4xx.html` and `resources/views/errors/5xx.html`.
 
-Load `.agents/skills/server-rendered-frontend/SKILL.md` before editing views or client behavior. Use `inertia-frontend` only when a specification explicitly requires it.
+## What renders a screen
 
-Constitution 2.0.0 states the same rule. The welcome route still renders the scaffold Inertia page that predates that amendment. Replace that page with a Jinja template the next time it is changed. Do not add more Inertia pages.
+- A full page extends `layouts.app` and is returned with `view("name", data)`.
+- A region that HTMX replaces is its own template. The handler returns that fragment alone, without the layout.
+- Shared markup lives in `resources/views/partials/` and is included with a dot name, such as `partials.header`.
+- Feature templates sit with the resource they belong to, such as `resources/views/tenants/index.html`.
+
+## Where behavior lives
+
+| The change | Where it lives |
+| --- | --- |
+| Server data: create, update, delete, search, filter | An HTMX request. The handler returns HTML. |
+| Local interface: a menu, a dialog, a toggle | Alpine.js on the element. |
+| A live update from someone else | A broadcast, then HTMX reloads the fragment that changed. |
+| Anything a person must be able to do with scripts off | The HTML itself: links, forms, and readable content. |
+
+React, Vue, Svelte, and Inertia.js are not part of this application. Do not call `inertia::render`, and do not add a client-side router.
+
+## Tailwind
+
+Style with Tailwind CSS v4. Design tokens live in `@theme` in `resources/css/app.css`. The stylesheet scans `resources/views` only: `source(none)` plus `@source "../views"`.
+
+Write every class name in full in the template. The scanner cannot see a name built by joining strings. When a color, type size, font, shadow, or background image is part of the design, add it to `@theme` and use the utility that token creates. Read `resources/css/app.css` for the current tokens before adding another one.
+
+## JavaScript
+
+Leave JavaScript out until a screen needs it. Vite currently builds `resources/css/app.css` alone. The first interactive screen may add one small entry for HTMX, Alpine.js, and, when a page is live, Laravel Echo. That entry stays small.
+
+Same-origin HTMX requests send the session cookie, so CSRF travels with the form. Pass a server value into Alpine with the `js` filter: `{{ value|js }}`.
+
+## Outside this repository
+
+Public acquisition sites are separate Astro, HTMX, and Alpine.js repositories. They call this application as untrusted clients. A cross-origin HTML fragment surface needs its own specification.
+
+## Check the work
+
+- `cargo test` asserts the words the HTML contains.
+- `npm run check` and `npm run build` when CSS or a script entry changes.
+- Open the page and use it. The same words must be on the page with JavaScript disabled.
+
+Load `.agents/skills/server-rendered-frontend/SKILL.md` before editing views, CSS, or client behavior.

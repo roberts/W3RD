@@ -2,7 +2,13 @@
 
 W3RD is the CRM and backend for a family of niche lead-generation sites, the project-management home for software engineering clients, and the multi-chain deployer for the Web3 work those clients approve.
 
-Public acquisition sites live in their own repositories. Each site is a static Astro, HTMX, and Alpine.js site. W3RD is the shared application those sites call: it receives applications, keeps the client record, and carries approved work through delivery. The product UI in this repository is server-rendered Jinja templates, with HTMX for server-driven interaction, Alpine.js for light client-side state, and Tailwind for styling. Application data lives in one Postgres store. The rules are in [FRONTEND_RULES.md](FRONTEND_RULES.md).
+Public acquisition sites live in their own repositories. Each site is a static Astro, HTMX, and Alpine.js site. W3RD is the shared application those sites call: it receives applications, keeps the client record, and carries approved work through delivery. Application data lives in one Postgres store.
+
+## Product UI
+
+The screens in this repository are HTML rendered by the application on each request. A person can read the page and follow its links and forms with JavaScript off. When a screen changes server data, HTMX asks for a new fragment and swaps it in. Alpine.js is for local interface state, such as a menu or a dialog. Tailwind CSS v4 styles the pages from the tokens in `resources/css/app.css`.
+
+The public landing page is `resources/views/welcome.html`. Client errors and server errors use `resources/views/errors/4xx.html` and `resources/views/errors/5xx.html`. The working rules are in [FRONTEND_RULES.md](FRONTEND_RULES.md).
 
 ## Lead generation backend
 
@@ -54,7 +60,7 @@ npm install
 npm run dev
 ```
 
-`npm run dev` runs three processes: `cargo run` for the HTTP server, `cargo run -- queue:work` for the queue, and Vite for CSS and the small HTMX, Alpine, and Echo entry.
+`npm run dev` runs three processes: `cargo run` for the HTTP server, `cargo run -- queue:work` for the queue, and Vite for the Tailwind CSS.
 
 Framework reference: [Laravel for Rust documentation](https://laravel.com/rust/docs).
 

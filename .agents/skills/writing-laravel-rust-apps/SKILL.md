@@ -26,7 +26,7 @@ Start with `<docs>/documentation.md` for the full table of contents, or open the
 | Auth, authorization, verification, passwords | `authentication.md`, `authorization.md`, `verification.md`, `passwords.md` |
 | Queues, events, mail, notifications, scheduling, workflows | `queues.md`, `events.md`, `mail.md`, `notifications.md`, `scheduling.md`, `workflows.md` |
 | Cache, session, storage, HTTP client, rate limiting | `cache.md`, `session.md`, `filesystem.md`, `http-client.md`, `rate-limiting.md` |
-| Inertia, views, head metadata | `inertia.md`, `views.md`, `head.md` |
+| Views, templates, head metadata | `views.md`, `templates.md`, `head.md` |
 | Time, strings, console commands | `time.md`, `strings.md`, `console.md` |
 | Testing | `testing.md` |
 
@@ -96,14 +96,14 @@ A handler should read like a short summary of the HTTP exchange:
 1. Receive typed inputs via handler arguments: route model binding (`post: Post`), validated body input (`Valid(input): Valid<NewPost>` with `#[laravel::input]`; body only, or `request.parse()`), query parameters (`Query(filters): Query<PostFilters>` with `#[laravel::query]`; query string only, or `request.query()`), authenticated user (`Authenticated(user): Authenticated<User>`), or container services (`Inject(billing): Inject<Billing>`).
 2. Authorize via policies/gates or `#[validate(...)]` rules on the input struct.
 3. Perform the action—a model operation (`create!`, `update!`, `delete`), a focused domain function/service, or dispatching a job/event/mail.
-4. Return the response—`inertia::render(...)`, `redirect!(...)`, or JSON.
+4. Return the response—`view(...)`, `redirect!(...)`, or JSON. Product screens are Jinja views. Load `.agents/skills/server-rendered-frontend/SKILL.md` before adding or editing one. A screen that changes server data returns a full view, a redirect, or the HTML fragment HTMX swaps.
 
 Push reusable multi-step domain operations into single-purpose actions under `src/actions/` (grouped by domain as needed, e.g., `src/actions/billing/`), and push external API calls or slow side effects into jobs (`src/jobs/`) or services (`src/services/`) rather than growing handler bodies.
 
 ```rust
-use laravel::inertia::{self, Page, props};
 use laravel::model::create;
 use laravel::prelude::*;
+use laravel::view::View;
 
 use crate::models::Post;
 
@@ -116,14 +116,14 @@ pub struct NewPost {
     pub body: String,
 }
 
-pub async fn index() -> laravel::Result<Page> {
+pub async fn index() -> laravel::Result<View> {
     let posts = Post::query().latest(Post::created_at).get().await?;
 
-    Ok(inertia::render("Posts/Index", props! { posts }))
+    Ok(view("posts.index", data! { posts }))
 }
 
-pub async fn show(post: Post) -> Page {
-    inertia::render("Posts/Show", props! { post })
+pub async fn show(post: Post) -> View {
+    view("posts.show", data! { post })
 }
 
 pub async fn store(Valid(input): Valid<NewPost>) -> laravel::Result<Redirect> {

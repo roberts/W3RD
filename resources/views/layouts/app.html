@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en" class="scheme-dark">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="color-scheme" content="dark">
+        <title>{% block title %}W3RD.io{% endblock %}</title>
+        <link rel="preconnect" href="https://fonts.bunny.net">
+        <link rel="stylesheet" href="https://fonts.bunny.net/css?family=inter:400,500,600|ibm-plex-mono:400,500">
+        {{ vite("resources/css/app.css") }}
+    </head>
+    <body class="min-h-dvh bg-void font-sans text-ink antialiased">
+        {% block content %}{% endblock %}
+    </body>
+</html>

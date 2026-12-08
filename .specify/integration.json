@@ -1,15 +1,13 @@
 {
-  "version": "1.4.8",
-  "integration_state_schema": 1,
-  "installed_integrations": [
-    "grok"
-  ],
-  "integration_settings": {
-    "grok": {
-      "script": "sh",
-      "invoke_separator": "-"
-    }
-  },
-  "integration": "grok",
-  "default_integration": "grok"
+    "version": "1.4.8",
+    "integration_state_schema": 1,
+    "installed_integrations": ["grok"],
+    "integration_settings": {
+        "grok": {
+            "script": "sh",
+            "invoke_separator": "-"
+        }
+    },
+    "integration": "grok",
+    "default_integration": "grok"
 }

@@ -8,7 +8,7 @@ Public acquisition sites live in their own repositories. Each site is a static A
 
 The screens in this repository are HTML rendered by the application on each request. A person can read the page and follow its links and forms with JavaScript off. When a screen changes server data, HTMX asks for a new fragment and swaps it in. Alpine.js is for local interface state, such as a menu or a dialog. Tailwind CSS v4 styles the pages from the tokens in `resources/css/app.css`.
 
-The public landing page is `resources/views/welcome.html`. Client errors and server errors use `resources/views/errors/4xx.html` and `resources/views/errors/5xx.html`. The working rules are in [FRONTEND_RULES.md](FRONTEND_RULES.md).
+The public landing page is `resources/views/welcome.html`. Client errors and server errors use `resources/views/errors/4xx.html` and `resources/views/errors/5xx.html`. The working rules are in [docs/frontend.md](docs/frontend.md).
 
 ## Lead generation backend
 
@@ -63,6 +63,14 @@ npm run dev
 `npm run dev` runs three processes: `cargo run` for the HTTP server, `cargo run -- queue:work` for the queue, and Vite for the Tailwind CSS.
 
 Framework reference: [Laravel for Rust documentation](https://laravel.com/rust/docs).
+
+## Production
+
+Production is one container image on Google Cloud. CI on a pull request runs the Rust and frontend checks and does not deploy. A push to `main` deploys only after those checks pass, and only once the repository variables in [docs/deployment.md](docs/deployment.md) are set. Until then, the deploy workflow reports that it is waiting.
+
+The build file is `Containerfile`. Podman is the local builder. The GitHub deploy builds that same file with `docker build --file Containerfile` on the hosted runner. The long-term host is the [homelab K3s cluster](https://github.com/drewroberts/homelab): Arch Linux machines, Traefik in front, Podman building images, and K3s running the pods. The layout and the reason for the split are in [docs/deployment.md](docs/deployment.md).
+
+Cloud SQL for PostgreSQL holds the application data, the sessions, the cache, and the queue. The web process, the queue worker, and the migration job are three Cloud Run processes from the same image. The setup, the environment, and rollback are in [docs/deployment.md](docs/deployment.md).
 
 ## Security
 

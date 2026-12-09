@@ -5,7 +5,7 @@ description: Builds server-rendered pages with Jinja templates, HTMX, Alpine.js,
 
 # Server-Rendered Frontend
 
-Follow [FRONTEND_RULES.md](../../../FRONTEND_RULES.md). This skill is how to build a screen in this repository.
+Follow [docs/frontend.md](../../../docs/frontend.md). This skill is how to build a screen in this repository.
 
 The HTML response is the interface. A full page extends the layout. A partial update returns only the fragment HTMX swaps in. Alpine.js is for local interface state. Tailwind CSS v4 supplies the styling from tokens in `resources/css/app.css`.
 

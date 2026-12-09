@@ -24,7 +24,7 @@ Research decisions, the table design, the HTTP and permission contracts, and the
 
 **Storage**: One Postgres database. Existing `users` and `sessions` tables. New `tenants` and `invitations` tables. Spatie tables `permissions`, `roles`, `role_has_permissions`, `model_has_roles`, `model_has_permissions` created by `spatie_permission::migrate`.
 
-**Testing**: `cargo test` with `#[laravel::test]` HTTP feature tests. Subsystem fakes for mail and queue where a scenario dispatches them. `npm run check` when Tailwind or a script entry changes. Product UI follows `FRONTEND_RULES.md`: Jinja pages, HTMX fragments, Alpine.js for local state.
+**Testing**: `cargo test` with `#[laravel::test]` HTTP feature tests. Subsystem fakes for mail and queue where a scenario dispatches them. `npm run check` when Tailwind or a script entry changes. Product UI follows `docs/frontend.md`: Jinja pages, HTMX fragments, Alpine.js for local state.
 
 **Target Platform**: Linux server. Web application plus queue worker.
 

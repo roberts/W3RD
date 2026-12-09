@@ -13,8 +13,10 @@ This is a full-stack Laravel for Rust application with a server-rendered Jinja +
 - `src/console/` — Console commands.
 - `src/events/` & `src/listeners/` — Application events and listeners.
 - `database/migrations/` — SQL migrations.
-- `resources/views/` — Jinja layout, pages, partials, and HTML error pages. The rules are in `FRONTEND_RULES.md`.
+- `resources/views/` — Jinja layout, pages, partials, and HTML error pages. The rules are in `docs/frontend.md`.
 - `resources/css/app.css` — Tailwind CSS v4 entry and `@theme` tokens. Vite builds this file alone until a screen needs a script.
+- `Containerfile`, `container/entrypoint.sh` — Production image. `container/entrypoint.sh` is the process start and is copied into the image. Podman is the local builder.
+- `.github/scripts/rollout.sh` — Cloud Run rollout called by the deploy workflow. The operator guide is `docs/deployment.md`.
 - `tests/` — Feature and direct component tests (`#[laravel::test]`).
 
 ## Commands
@@ -26,6 +28,7 @@ This is a full-stack Laravel for Rust application with a server-rendered Jinja +
 - Typecheck frontend: `npm run types:check`
 - Lint/format frontend: `npm run check` / `npm run check:fix`
 - Build frontend assets: `npm run build`
+- Production image and Cloud Run rollout: `docs/deployment.md`
 
 ## Conventions
 
@@ -37,7 +40,7 @@ This is a full-stack Laravel for Rust application with a server-rendered Jinja +
 
 ## Frontend Architecture
 
-The product UI is the HTML the server returns. `FRONTEND_RULES.md` is the rule. Load `server-rendered-frontend` before editing a view, the stylesheet, or client behavior.
+The product UI is the HTML the server returns. `docs/frontend.md` is the rule. Load `server-rendered-frontend` before editing a view, the stylesheet, or client behavior.
 
 - A full page extends `layouts.app`. A partial update returns only the fragment HTMX swaps in.
 - Server data changes through HTMX. Alpine.js is for a menu, a dialog, or a toggle.
@@ -55,5 +58,5 @@ Load the relevant skill under `.agents/skills/` when working on these areas:
 - `auth-and-authorization` — Session/request authentication, auth pages, `#[policy]` structs, and permission checks.
 - `queues-and-workflows` — Queued jobs, durable workflows, events, listeners, and scheduled tasks.
 - `testing-laravel-rust-apps` — Writing feature tests, database/factory/seeder setup, faking subsystems, and testing jobs and scheduled code directly.
-- `server-rendered-frontend` — How to build a screen: Jinja pages and fragments, HTMX, Alpine.js, and Tailwind CSS v4. The rules are in `FRONTEND_RULES.md`.
+- `server-rendered-frontend` — How to build a screen: Jinja pages and fragments, HTMX, Alpine.js, and Tailwind CSS v4. The rules are in `docs/frontend.md`.
 - `upgrading-laravel-rust` — Upgrading `laravel-rust` to the latest release and applying applicable changes from the bundled `docs/upgrade.md`.

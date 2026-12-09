@@ -1,0 +1,15 @@
+.git
+.github
+.agents
+.specify
+.cargo
+specs
+docs
+target
+node_modules
+.env
+.env.*
+!.env.example
+storage
+public/build
+public/hot

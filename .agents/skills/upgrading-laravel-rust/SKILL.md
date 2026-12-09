@@ -65,7 +65,7 @@ Read `<docs>/upgrade.md` in full. Always read it *after* bumping `Cargo.toml` an
    - Review any behavioral or default changes (such as config or middleware defaults) against `src/app.rs`, `src/config/`, `.env` / `.env.example`, and production settings, and call out anything the user should double-check in deployment environments.
    - Consult the relevant guide in `<docs>/` if you need full signature or behavior details for a migrated API.
 4. Check `.agents/skills/` in this repository for any skill examples that reference changed APIs and update them to stay in sync.
-5. Keep the product UI server-rendered. If the upgrade guide offers an Inertia or React scaffold, leave those files out. `FRONTEND_RULES.md` and the `server-rendered-frontend` skill are the UI rules.
+5. Keep the product UI server-rendered. If the upgrade guide offers an Inertia or React scaffold, leave those files out. `docs/frontend.md` and the `server-rendered-frontend` skill are the UI rules.
 
 ## 5. Verify the Application
 

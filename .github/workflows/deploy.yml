@@ -1,0 +1,150 @@
+name: Deploy
+
+on:
+    workflow_run:
+        workflows: ["CI"]
+        types: [completed]
+        branches: [main]
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: production-deploy
+    cancel-in-progress: false
+
+jobs:
+    ci-failed:
+        name: CI failed
+        if: >-
+            github.event_name == 'workflow_run' &&
+            github.event.workflow_run.event == 'push' &&
+            github.event.workflow_run.head_branch == 'main' &&
+            github.event.workflow_run.conclusion != 'success'
+        runs-on: ubuntu-latest
+        steps:
+            - name: Stop the rollout
+              run: |
+                  echo "CI on main finished as ${{ github.event.workflow_run.conclusion }}. The image will not be built."
+                  exit 1
+
+    ready:
+        name: Require green CI
+        if: >-
+            github.event_name == 'workflow_dispatch' ||
+            (
+                github.event_name == 'workflow_run' &&
+                github.event.workflow_run.conclusion == 'success' &&
+                github.event.workflow_run.event == 'push' &&
+                github.event.workflow_run.head_branch == 'main'
+            )
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            actions: read
+        outputs:
+            sha: ${{ steps.pick.outputs.sha }}
+            proceed: ${{ steps.pick.outputs.proceed }}
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+                  fetch-depth: 1
+
+            - name: Confirm this commit passed CI and is still main
+              id: pick
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+              run: |
+                  echo "sha=${DEPLOY_SHA}" >> "${GITHUB_OUTPUT}"
+                  if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+                      count="$(gh run list --workflow CI --commit "${DEPLOY_SHA}" --branch main --event push --status success --limit 1 --json databaseId --jq 'length')"
+                      if [ "${count}" = "0" ]; then
+                          echo "No successful CI run for ${DEPLOY_SHA} on a push to main."
+                          exit 1
+                      fi
+                      echo "proceed=true" >> "${GITHUB_OUTPUT}"
+                      exit 0
+                  fi
+                  git fetch origin main
+                  if [ "${DEPLOY_SHA}" != "$(git rev-parse origin/main)" ]; then
+                      echo "Main has moved past ${DEPLOY_SHA}. This deploy stops so an older image cannot replace a newer one."
+                      echo "proceed=false" >> "${GITHUB_OUTPUT}"
+                      exit 0
+                  fi
+                  echo "proceed=true" >> "${GITHUB_OUTPUT}"
+
+    waiting:
+        name: Waiting for Google Cloud
+        needs: ready
+        if: >-
+            needs.ready.outputs.proceed == 'true' &&
+            (vars.GCP_WORKLOAD_IDENTITY_PROVIDER == '' || vars.GCP_DEPLOYER_SERVICE_ACCOUNT == '')
+        runs-on: ubuntu-latest
+        steps:
+            - name: Explain the skip
+              run: echo "Google Cloud deploy is waiting for repository variables. The setup is in docs/deployment.md."
+
+    deploy:
+        name: Deploy
+        needs: ready
+        if: >-
+            needs.ready.outputs.proceed == 'true' &&
+            vars.GCP_WORKLOAD_IDENTITY_PROVIDER != '' &&
+            vars.GCP_DEPLOYER_SERVICE_ACCOUNT != ''
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            id-token: write
+        env:
+            DEPLOY_SHA: ${{ needs.ready.outputs.sha }}
+            GCP_PROJECT: ${{ vars.GCP_PROJECT }}
+            GCP_REGION: ${{ vars.GCP_REGION }}
+            GCP_ARTIFACT_REPOSITORY: ${{ vars.GCP_ARTIFACT_REPOSITORY }}
+            GCP_RUN_SERVICE: ${{ vars.GCP_RUN_SERVICE }}
+            GCP_RUN_WORKER: ${{ vars.GCP_RUN_WORKER }}
+            GCP_MIGRATE_JOB: ${{ vars.GCP_MIGRATE_JOB }}
+            GCP_RUNTIME_SERVICE_ACCOUNT: ${{ vars.GCP_RUNTIME_SERVICE_ACCOUNT }}
+            GCP_APP_URL: ${{ vars.GCP_APP_URL }}
+            GCP_APP_KEY_SECRET: ${{ vars.GCP_APP_KEY_SECRET }}
+            GCP_DATABASE_URL_SECRET: ${{ vars.GCP_DATABASE_URL_SECRET }}
+            GCP_VPC_NETWORK: ${{ vars.GCP_VPC_NETWORK }}
+            GCP_VPC_SUBNET: ${{ vars.GCP_VPC_SUBNET }}
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  ref: ${{ needs.ready.outputs.sha }}
+
+            - name: Require configuration
+              run: |
+                  missing=0
+                  for name in GCP_PROJECT GCP_REGION GCP_ARTIFACT_REPOSITORY GCP_RUN_SERVICE GCP_RUN_WORKER GCP_MIGRATE_JOB GCP_RUNTIME_SERVICE_ACCOUNT GCP_APP_URL; do
+                      if [ -z "${!name}" ]; then
+                          echo "Set the repository variable ${name}. See docs/deployment.md."
+                          missing=1
+                      fi
+                  done
+                  exit "${missing}"
+
+            - uses: google-github-actions/auth@v3
+              with:
+                  project_id: ${{ vars.GCP_PROJECT }}
+                  workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+                  service_account: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+
+            - uses: google-github-actions/setup-gcloud@v2
+
+            - name: Sign in to Artifact Registry
+              run: gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
+
+            - name: Build and push the image
+              run: |
+                  image="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT}/${GCP_ARTIFACT_REPOSITORY}/w3rd:${DEPLOY_SHA}"
+                  docker build --file Containerfile --tag "${image}" .
+                  docker push "${image}"
+                  echo "IMAGE=${image}" >> "${GITHUB_ENV}"
+
+            - name: Migrate, deploy, and check /up
+              run: ./.github/scripts/rollout.sh

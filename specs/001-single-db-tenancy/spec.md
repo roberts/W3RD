@@ -4,6 +4,8 @@
 
 **Created**: 2026-12-07
 
+**Amended**: 2026-12-09
+
 **Status**: Draft
 
 **Input**: User description: "Feature Specification: Single-Database Multi-Tenancy"
@@ -89,6 +91,43 @@ A member can leave when someone else still owns the organization. An owner can a
 
 ---
 
+### User Story 5 - Open the product at an organization's web address (Priority: P2)
+
+An organization may have one web address. Opening the product there selects that organization while it is open. An address that matches no open organization selects no organization. A closed or otherwise unavailable organization's address does the same, and that organization no longer appears among the organizations a person can choose.
+
+**Why this priority**: A published address is how a customer opens their own organization. It is safe only because Story 1 already refuses cross-organization access.
+
+**Independent Test**: Give one open organization a web address and open it as a member. Then open an unknown address and the address of an unavailable organization. Neither visit selects the primary organization or confirms that a customer exists.
+
+**Acceptance Scenarios**:
+
+1. **Given** an open organization with a web address, **When** a member opens the product at that address, **Then** that organization is the one in use for the visit, and they see only its information.
+2. **Given** an open organization with a web address, **When** a person who does not belong to it opens that address, **Then** they do not see its information, and the product does not confirm that the information exists.
+3. **Given** at least one organization exists, **When** a person opens an address that matches no open organization, **Then** the product selects no organization, including the primary organization, and the response does not confirm that a customer organization exists.
+4. **Given** an organization that is closed or otherwise unavailable and that had a web address, **When** someone opens that address, **Then** the product selects no organization, the response does not confirm that a customer exists, and that organization does not appear among the organizations a person can choose.
+5. **Given** no organization exists yet, **When** someone opens the product to create the first organization, **Then** there is no organization boundary to apply. After an organization exists, an address that matches no open organization follows scenario 3.
+
+---
+
+### User Story 6 - Recognize the primary organization and limit the operator (Priority: P3)
+
+The product marks one organization as the primary organization, the organization that represents the application. People choose which organization they are working in while they use that organization's address. A configured operator may look after organization records only from that address, and that access does not make them an owner or a member of a customer organization.
+
+**Why this priority**: Several memberships need one place to choose among them, and organization records need an operator who cannot read customer work by holding that access. Stories 1 through 3 already deliver private work, membership, and switching.
+
+**Independent Test**: Mark the primary organization, add customer organizations, and confirm the product still recognizes the marked one. As the operator, administer a customer organization record from the primary address, then try to invite or view that customer's membership without belonging to it.
+
+**Acceptance Scenarios**:
+
+1. **Given** one organization carries the primary mark, **When** the product recognizes the application organization, **Then** it uses that mark. Adding other organizations leaves the mark where it is. Setting the product up again, or restoring its information, keeps the same organization primary because the mark is part of that organization's information.
+2. **Given** a person who belongs to two customer organizations, **When** they use the primary organization's address and choose the second, **Then** they see only the second organization's information, and that choice is still in effect the next time they use the product.
+3. **Given** the configured operator is using the primary organization's address, **When** they review organization records, make a customer organization unavailable, make it available again, or permanently remove a customer organization, **Then** those actions apply to the organization records. People who still belong to an organization the operator made unavailable can work in it again once it is available. Memberships and invitations that ended because an owner closed the organization stay ended after it is made available again.
+4. **Given** the operator does not belong to a customer organization, **When** they try to invite, remove people, view its membership, or view its other information, **Then** access is refused and the response does not confirm that the information exists.
+5. **Given** any person, including the operator, **When** they try to close or permanently remove the primary organization, **Then** the product refuses and the primary organization remains.
+6. **Given** a person who is not the configured operator, **When** they try to open the operator's organization-administration actions, **Then** access is refused and the response does not confirm that those actions exist.
+
+---
+
 ### Edge Cases
 
 - A person is removed, or their organization is closed, while they are signed in and viewing it. The next action that reads or changes that organization's information is refused.
@@ -101,6 +140,8 @@ A member can leave when someone else still owns the organization. An owner can a
 - A list, search, count, or empty state could hint that another organization holds information. What the person sees reflects only the organization they are working in.
 - An owner changes their own role in a way that would leave the organization with no owner. The change is refused.
 - A person belongs to several organizations and is removed from the one they are working in. They no longer see that organization's information, and they can switch to another organization they still belong to. If none remain, they see the same guidance as a person who belongs to no organization.
+- A person who belongs to two organizations is working in the first and opens an address that names the second. The product keeps them in the first. Access to the second is refused, and the response does not confirm that the second organization's information exists.
+- A person opens the address of an organization that is closed or otherwise unavailable. The product selects no organization and does not confirm that a customer exists there.
 
 ## Requirements *(mandatory)*
 
@@ -127,12 +168,17 @@ A member can leave when someone else still owns the organization. An owner can a
 - **FR-019**: Display names MAY be shared by more than one organization. Short names MUST be unique across the product. When a chosen short name is already in use, the product MUST refuse the change or creation and ask for a different short name.
 - **FR-020**: While working in an organization, a member MUST be able to see the display name, short name, and the name and email of that organization's members. They MUST NOT be shown which other organizations those members belong to. Someone who is not working in the organization MUST NOT see its membership details.
 - **FR-021**: An owner MUST be able to change the display name and short name of the organization they are working in. A rename MUST keep the same organization and the same memberships.
+- **FR-022**: An organization MAY have one web address, and that address MUST be unique across the product. Opening the product at an open organization's web address MUST select that organization for the visit. Viewing and changing its information still requires membership and that it is the organization the person is working in.
+- **FR-023**: Before any organization exists, the product has no organization boundary to apply. After at least one organization exists, an address that matches no open organization MUST select no organization, including the primary organization. The response MUST NOT confirm whether a customer organization exists, and the person MUST NOT be able to view or store customer information on that visit.
+- **FR-024**: When an organization is closed or otherwise unavailable, its web address MUST follow FR-023, and the organization MUST disappear from the organizations a person can choose.
+- **FR-025**: The product MUST mark one organization as the primary organization. That mark is how the product recognizes the application organization, including after later organizations exist and after the information is set up again or restored. While a person uses the primary organization's address, they choose which organization they are working in from the organizations they belong to. Closing or permanently removing the primary organization MUST be refused.
+- **FR-026**: A configured operator MAY review organization records, make a customer organization unavailable, make it available again, and permanently remove a customer organization, only while using the primary organization's address. People who still belong to an organization the operator made unavailable MUST be able to work in it again once it is available. Memberships and invitations ended by an owner's close MUST stay ended if that organization is later made available again. The operator MUST NOT gain owner or member abilities in a customer organization unless they already belong to it. Anyone else MUST be refused the operator's actions, and the refusal MUST NOT confirm that those actions exist.
 
 ### Key Entities
 
 - **User**: A personal sign-in identity with a name, email, and the secret they use to sign in. One person can belong to many organizations. The person is not owned by any organization.
-- **Organization**: The customer boundary inside the shared product. It has a display name, a unique short name, and one or more owners. Information kept for the organization belongs to it.
-- **Membership**: The link between one person and one organization, with a role of owner or member. A person has at most one membership in a given organization.
+- **Organization**: The customer boundary inside the shared product. It has a display name, a unique short name, at most one web address, and one or more owners while it is open. One organization carries the primary mark and represents the application. An organization is open, or it is unavailable. Information kept for the organization belongs to it.
+- **Membership**: The link between one person and one organization, with a role of owner or member. A person has at most one role in a given organization. The configured operator is not a membership.
 - **Invitation**: A pending offer for one email address to join one organization. It records who sent it, when it expires, and whether it is still open. It is organization-owned information.
 - **Organization-owned information**: Any information the product keeps for an organization. Memberships and invitations are the organization-owned information introduced by this feature. Later product information that is kept for an organization follows the same boundary. A user's sign-in identity is not organization-owned information.
 
@@ -148,14 +194,18 @@ A member can leave when someone else still owns the organization. An owner can a
 - **SC-006**: After an organization is closed, 100% of its former members can still sign in to their personal accounts, and 0% can open that organization's information or accept its invitations.
 - **SC-007**: With 1,000 organizations in use, a person working in one organization still sees only that organization's information during ordinary viewing, searching, and membership tasks.
 - **SC-008**: 100% of information added while a person is working in an organization remains available to the remaining members after that person leaves.
+- **SC-009**: In acceptance tests, 100% of visits to an address that matches no open organization select no organization, leave the primary organization unselected, and do not confirm that a customer exists.
+- **SC-010**: The configured operator can administer organization records from the primary organization's address, and 100% of that operator's attempts to use owner or member abilities in a customer organization they do not belong to are refused.
 
 ## Assumptions
 
 - An organization is the tenancy boundary people see. "Single-database multi-tenancy" means every organization uses one product and one shared place where information is kept. A separate place to keep each organization's information is a different operating model and is outside this feature.
 - People already sign in with a personal account. Existing accounts are not placed in an organization automatically. A person creates an organization or accepts an invitation before they can add organization-owned information.
 - The organization a person is working in is an explicit choice. A person with one organization is placed there when they sign in. A person with several organizations continues in the one they chose last.
-- Roles for this feature are owner and member. Finer permissions, suspended memberships, and a platform operator who can open every organization are outside this feature.
-- Owners manage membership for the organization they are working in. Invitation links are delivered to the invited email address and expire seven days after they are issued.
-- A unique web address, custom domain, or separate sign-in page per organization is outside this feature.
+- Roles for this feature are owner and member. A person holds at most one of those roles in an organization. Finer permissions inside an organization, and suspended memberships, are outside this feature.
+- A configured operator may administer organization records from the primary organization's address. That access does not open customer information in an organization the operator does not belong to.
+- Owners manage membership for the organization they are working in. Invitation links are delivered to the invited email address and expire seven days after they are issued. The invitation names the inviting organization and the inviter.
+- An organization may have one web address, and opening the product there selects that organization while it is open. An address that matches no open organization selects no organization. A separate sign-in page per organization is outside this feature.
+- The primary organization is the organization that carries the primary mark.
 - Billing, plans, usage limits, moving information between organizations, and signing in through an employer's identity provider are outside this feature.
 - This feature does not add further product areas. It introduces organizations, memberships, and invitations, and it defines the privacy rule that later organization-owned information must follow.

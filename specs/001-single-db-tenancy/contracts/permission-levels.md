@@ -63,7 +63,7 @@ PermissionMiddleware::<User, TeamRole>::new(
 
 Empty middleware name lists deny. Authenticated denial is 403. A cross-tenant record still 404s in the policy before this middleware matters.
 
-Policies live on the model file. `TenantPolicy::before` returns `Some(true)` only when the user email equals `TENANCY_SUPER_ADMIN_EMAIL` and the ability is `tenant.manage`. Organization abilities fall through to the team role.
+Policies live on the model file. `TenantPolicy::before`, or `Registrar::before`, returns an allow only when the user email equals `TENANCY_SUPER_ADMIN_EMAIL`, the ability is `tenant.manage`, and `tenant_host_primary` is set. Organization and membership abilities fall through to the team role, including when this email is switched into a customer organization. There is no second membership table.
 
 Assign and change levels with the registrar, inside the same transaction as the tenant or invitation write:
 
@@ -80,17 +80,17 @@ Assign and change levels with the registrar, inside the same transaction as the 
 | --- | --- | --- | --- |
 | `organization.view` | yes | yes | only with a role in that tenant |
 | `organization.update` | yes | no | only with a role in that tenant |
-| `organization.close` | yes, except tenant id 1 | no | no, unless they also hold `owner` there |
+| `organization.close` | yes, except the `is_primary` row | no | no, unless they also hold `owner` there |
 | `membership.view` | yes | yes | only with a role in that tenant |
 | `membership.invite` | yes | no | only with a role in that tenant |
 | `membership.remove` | yes | no | only with a role in that tenant |
 | `membership.promote` | yes | no | only with a role in that tenant |
 | `invitation.view` | yes | no | only with a role in that tenant |
 | `invitation.revoke` | yes | no | only with a role in that tenant |
-| `tenant.manage` | no | no | yes, and only on tenant id 1 |
+| `tenant.manage` | no | no | yes, and only when the request host is the marked primary organization |
 
 Closing, removing, and demoting still run the last-owner check after the permission check. A permission grant does not allow the last owner to leave.
 
 ## Seeding
 
-A seeder, run after migrate, creates the permissions and the two global roles (`create_role(name, "web", None)`) and attaches the permissions in the matrix. The seeder is idempotent: creating an existing name is a no-op or a caught unique violation followed by the existing row. The primary tenant seed does not assign `owner` to a customer user. The configured super-admin user, when that email already exists, receives no customer role from this seed.
+A seeder, run after migrate, creates the permissions and the two global roles (`create_role(name, "web", None)`) and attaches the permissions in the matrix. The seeder is idempotent: creating an existing name is a no-op or a caught unique violation followed by the existing row. The primary tenant is created with the factory flag `is_primary`. The seed does not assign `owner` to a customer user and does not assume the primary row's id. The configured super-admin user, when that email already exists, receives no customer role from this seed. `sync_roles` is how a person keeps a single level in one organization.

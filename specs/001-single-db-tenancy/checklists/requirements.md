@@ -32,6 +32,7 @@
 ## Notes
 
 - Validation iteration 1 (2026-12-07): all items pass.
-- No [NEEDS CLARIFICATION] markers. Unspecified choices are recorded as assumptions: shared product and shared information store, personal accounts that are not auto-assigned, owner and member roles, seven-day invitations, and an explicit current organization.
-- Reviewed FR-001 through FR-021 against the acceptance scenarios in User Stories 1–4. FR-020's membership-privacy rule is covered by Story 2 scenario 11. FR-002 is stated as the shared-product outcome and does not name a storage technology.
+- Amendment review (2026-12-09): all items still pass. The spec now includes a web address per organization, the outcome of an address that matches no open organization, a marked primary organization, owner and member as the only membership levels, and a configured operator who administers organization records from the primary address. Stories 5 and 6 cover FR-022 through FR-026. The spec stays in product language.
+- No [NEEDS CLARIFICATION] markers. Unspecified choices are recorded as assumptions: shared product and shared information store, personal accounts that are not auto-assigned, owner and member roles, seven-day invitations, an explicit current organization, the primary mark, and the limited operator.
+- Reviewed FR-001 through FR-026 against the acceptance scenarios in User Stories 1–6. FR-020's membership-privacy rule is covered by Story 2 scenario 11. FR-002 is stated as the shared-product outcome and does not name a storage technology.
 - The word "database" appears only where the requested feature name is explained in plain language in Assumptions.

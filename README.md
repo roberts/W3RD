@@ -14,19 +14,21 @@ The public landing page is `resources/views/welcome.html`. Client errors and ser
 
 Niche sites collect interest from a specific audience. W3RD is their common backend.
 
-- A site submits an application into this application. The site itself stays in its own repository and is treated as an untrusted caller.
-- W3RD stores the lead, the niche it came from, and the organization the work belongs to.
-- Staff review and qualify applications in one CRM, across every site, with each organization's information kept separate.
-- A cross-origin HTML fragment surface for those sites is added by its own specification. Until that specification is approved, the sites and this application stay separate codebases with a documented contract between them.
+- A site submits an application into this application. The site itself stays in its own repository and is treated as an untrusted caller. A site belongs to one client, and that client belongs to one clan.
+- W3RD stores the lead, the niche it came from, the client, and the clan the work belongs to.
+- Clan-level people review every client in the clan they are working in. A person with a role on one client sees that client. Each clan's information stays separate.
+- An accepted applicant signs in with X on this product. The usual client adds them as an intern of that client's clan. An intern can see the clan, see their own application, and comment, and cannot see the clan's other clients. A client marked as founding instead creates a new clan and makes the applicant its owner. A person may belong to more than one clan and works in one clan at a time. Password sign-in and public registration are not offered.
+- The application flow for those sites is specified in [specs/002-applications/spec.md](specs/002-applications/spec.md).
 
 ## Client project management
 
-An approved application becomes a managed software engagement.
+A clan is a gamification-based project-management team and can have many clients. A person may belong to several clans and works in one at a time. Clan owner and clan member cover every client in the clan. Intern is the low clan role. Client roles cover one client. Each clan and each client stores a type. The usual client type adds an approved applicant as an intern. A founding client type creates a clan for that applicant.
 
-- The client, the engagement, and the delivery status live in the same CRM as the original lead.
+- The client, the engagement, and the delivery status live in the same CRM as the original lead, attached to that clan.
 - Specifications for client work are written under `specs/` and accepted by the repository owner before implementation.
 - Agents may draft specifications, plans, and pull requests. The owner approves every merge to the default branch.
-- Delivery status stays attached to the organization that owns the engagement, from first application through shipped work.
+- Delivery status stays attached to the clan that owns the engagement, from first application through shipped work.
+- Scores, ranks, task boards, and gigs are later work on that same team.
 
 ## Multi-chain deployer
 

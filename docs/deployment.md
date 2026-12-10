@@ -4,8 +4,6 @@ W3RD production is one container image in one region. Cloud Run serves HTTP, a C
 
 Pull requests stay on the CI workflow in `.github/workflows/ci.yml`. That workflow has no deploy credentials. A push to `main` runs those checks first. Deploy starts only after the Rust and frontend jobs succeed for that commit. A manual run deploys only a commit that already has a successful CI run on `main`. Until the repository variables below are set, the deploy workflow reports that it is waiting and does not build an image.
 
-There is no pull-request database. Organization data stays in the one production store.
-
 ## The image
 
 `Containerfile` builds the Tailwind assets, compiles the release binary `w3rd`, and copies in `resources/views/` and `public/`. The process runs as the user `w3rd`. `container/entrypoint.sh` is copied into the image. It maps Cloud Run's `PORT` onto `SERVER_PORT`, listens on `0.0.0.0`, and sets `SERVER_SHUTDOWN_TIMEOUT` to 8 seconds. Cloud Run sends `SIGKILL` about 10 seconds after `SIGTERM`, and the framework spends that timeout draining in-flight work.
@@ -305,7 +303,6 @@ The scheduler service account needs `roles/run.developer` on that job, or `roles
 Images and video wait for their own specification. When that specification is accepted:
 
 - Enable the `s3` feature of `laravel-rust`. The `AWS_*` variables are the framework's names for an S3-compatible disk. The bucket is Cloud Storage, at `https://storage.googleapis.com`, with an HMAC key in Secret Manager.
-- Keep organization files in a private bucket. The application gives out short-lived `temporary_url` links. A public URL does not make a private object readable.
 - Put public marketing images and video in a separate bucket behind a Cloud CDN backend bucket, and set `AWS_URL` to that CDN host.
 - Send video uploads with `temporary_upload_url` so the bytes go to the bucket directly.
 - Cloud CDN signed URLs are a different mechanism from `temporary_url` and need their own specification before private files are cached at the edge.

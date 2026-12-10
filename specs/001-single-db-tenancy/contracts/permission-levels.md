@@ -33,22 +33,27 @@ pub async fn migrate(tx: &mut laravel::db::AnyTransaction<'_>) -> laravel::Resul
 }
 ```
 
-`migrate` selects the teams schema from `PermissionConfig`. The next migration adds foreign keys from `roles.team_id`, `model_has_roles.team_id`, and `model_has_permissions.team_id` to `tenants.id`.
+`migrate` selects the teams schema from `PermissionConfig`. The next migration adds foreign keys from `roles.team_id`, `model_has_roles.team_id`, and `model_has_permissions.team_id` to `teams.id`. `teams.id` is not `tenants.id`. The clan team is the row with that `tenant_id` and a null `client_id`. A client team is the row whose `client_id` is set.
 
 ## How a level is checked
 
-Build the subject only after the application has chosen the current tenant. The package does not verify that the user belongs there. Membership is the existence of the assignment the check is about to read.
+Build the subject only after the application has chosen the current tenant and, when the record is client-owned, the client. The package does not verify that the user belongs there, and it does not inherit a parent team. Membership is the existence of the assignment the check is about to read.
 
 ```rust
 let registrar = laravel::resolve::<spatie_permission::Registrar<spatie_permission::TeamRole>>().await?;
-let user = registrar.user(
-    spatie_permission::Subject::for_model(&account, "web").for_team(tenant_id)?,
+let clan_user = registrar.user(
+    spatie_permission::Subject::for_model(&account, "web").for_team(clan_team_id)?,
 )?;
-user.has_role("owner").await?;
-user.has_permission_to("membership.invite").await?;
+clan_user.has_role("owner").await?;
+clan_user.has_permission_to("membership.invite").await?;
+
+let client_user = registrar.user(
+    spatie_permission::Subject::for_model(&account, "web").for_team(client_team_id)?,
+)?;
+client_user.has_permission_to("application.approve").await?;
 ```
 
-`HasRoles` on `User` uses the default guard and no team. Do not use those helpers for organization checks. Handlers and policies call `Registrar<TeamRole>` with `.for_team(current_tenant_id)`.
+A client-owned action is allowed when the clan team grants it (clan `owner` or `member`, for the permissions those roles hold) or the client team grants it. A clan grant covers every client in that clan. A client grant covers that client. `HasRoles` on `User` uses the default guard and no team. Do not use those helpers for these checks. Handlers and policies call `Registrar<TeamRole>` with `.for_team(clan_team_id)` or `.for_team(client_team_id)`.
 
 Route middleware, when the route's tenant is already validated by `resolve_tenant` and a membership lookup:
 
@@ -58,39 +63,54 @@ PermissionMiddleware::<User, TeamRole>::new(
     MiddlewareKind::Permission,
     ["membership.invite"],
 )
-.team(tenant_id)
+.team(clan_team_id)
 ```
 
 Empty middleware name lists deny. Authenticated denial is 403. A cross-tenant record still 404s in the policy before this middleware matters.
 
-Policies live on the model file. `TenantPolicy::before`, or `Registrar::before`, returns an allow only when the user email equals `TENANCY_SUPER_ADMIN_EMAIL`, the ability is `tenant.manage`, and `tenant_host_primary` is set. Organization and membership abilities fall through to the team role, including when this email is switched into a customer organization. There is no second membership table.
+Policies live on the model file. `TenantPolicy::before`, or `Registrar::before`, returns an allow only when the user email equals `TENANCY_SUPER_ADMIN_EMAIL`, the ability is `tenant.manage`, and `tenant_host_primary` is set. Clan and membership abilities fall through to the team role, including when this email is switched into a customer clan. There is no second membership table.
 
 Assign and change levels with the registrar, inside the same transaction as the tenant or invitation write:
 
-- Create organization: `assign_role("owner")` for the new `team_id`.
-- Accept invitation: `sync_roles` to the invitation `role_name`.
-- Promote or demote: `sync_roles` to the target level after the last-owner check.
-- Remove, leave, or close: delete that team's assignments for the affected users.
+- Create clan: insert the clan team, then `assign_role("owner")` for that `teams.id`.
+- Create client: insert the client team. Do not copy the clan owner's role onto it.
+- Accept invitation: `sync_roles` to the invitation `role_name` on the clan team or the client team.
+- Promote or demote: `sync_roles` to the target level on that team. The last clan `owner` cannot be removed. A client team may be left with no `client-owner`.
+- Grant approval: `give_permission_to("application.approve")` on the clan team or one client team.
+- Remove, leave, or close: delete that team's assignments for the affected users. Closing a clan deletes its clan team assignments and each client team's assignments.
 
 `permission:assign-role writer 42 web --team-id=17` is the operator form of the same write. The id is `users.id`.
 
 ## Level matrix
 
-| Ability | Owner | Member | Super admin email |
-| --- | --- | --- | --- |
-| `organization.view` | yes | yes | only with a role in that tenant |
-| `organization.update` | yes | no | only with a role in that tenant |
-| `organization.close` | yes, except the `is_primary` row | no | no, unless they also hold `owner` there |
-| `membership.view` | yes | yes | only with a role in that tenant |
-| `membership.invite` | yes | no | only with a role in that tenant |
-| `membership.remove` | yes | no | only with a role in that tenant |
-| `membership.promote` | yes | no | only with a role in that tenant |
-| `invitation.view` | yes | no | only with a role in that tenant |
-| `invitation.revoke` | yes | no | only with a role in that tenant |
-| `tenant.manage` | no | no | yes, and only when the request host is the marked primary organization |
+`owner` and `member` are checked on the clan team and cover every client in that clan. `intern` is checked on the clan team and does not. Client columns are checked on that client team only. An intern may read an application they joined. That exception is policy, not `application.view`.
 
-Closing, removing, and demoting still run the last-owner check after the permission check. A permission grant does not allow the last owner to leave.
+| Ability | Clan owner | Clan member | Intern | Client owner | Client member | Super admin email |
+| --- | --- | --- | --- | --- | --- | --- |
+| `clan.view` | yes | yes | yes | no | no | only with a role in that clan |
+| `clan.update` | yes | no | no | no | no | only with a clan role there |
+| `clan.close` | yes, except the `is_primary` row | no | no | no | no | no, unless they also hold `owner` there |
+| `membership.view` | yes | yes | no | no | no | only with a clan role there |
+| `membership.invite` | yes | no | no | no | no | only with a clan role there |
+| `membership.remove` | yes | no | no | no | no | only with a clan role there |
+| `membership.promote` | yes | no | no | no | no | only with a clan role there |
+| `invitation.view` | yes | no | no | for that client | no | only with a role that holds it |
+| `invitation.revoke` | yes | no | no | for that client | no | only with a role that holds it |
+| `client.view` | every client | every client | no | that client | that client | only with a role that holds it |
+| `client.update` | every client | no | no | that client | no | only with a role that holds it |
+| `client.close` | every client | no | no | that client | no | only with a role that holds it |
+| `client-membership.view` | every client | no | no | that client | no | only with a role that holds it |
+| `client-membership.invite` | every client | no | no | that client | no | only with a role that holds it |
+| `client-membership.remove` | every client | no | no | that client | no | only with a role that holds it |
+| `client-membership.promote` | every client | no | no | that client | no | only with a role that holds it |
+| `application.view` | every client | every client | own application only | that client | that client | only with a role that holds it |
+| `application.approve` | every client | only when granted on the clan team | no | that client | only when granted on that client team | only with a role that holds it |
+| `comment.view` | yes | yes | yes | no | no | only with a role that holds it |
+| `comment.create` | yes | yes | yes | no | no | only with a role that holds it |
+| `tenant.manage` | no | no | no | no | no | yes, and only when the request host is the marked primary clan |
+
+Closing, removing, and demoting a clan owner still run the last-owner check after the permission check. A permission grant does not allow the last clan owner to leave. A client may have no client owner.
 
 ## Seeding
 
-A seeder, run after migrate, creates the permissions and the two global roles (`create_role(name, "web", None)`) and attaches the permissions in the matrix. The seeder is idempotent: creating an existing name is a no-op or a caught unique violation followed by the existing row. The primary tenant is created with the factory flag `is_primary`. The seed does not assign `owner` to a customer user and does not assume the primary row's id. The configured super-admin user, when that email already exists, receives no customer role from this seed. `sync_roles` is how a person keeps a single level in one organization.
+A seeder, run after migrate, creates the permissions and the five global roles (`create_role(name, "web", None)`) and attaches the permissions in the matrix. The primary tenant's `clan_type` is `team`. Assigning `intern` is refused by the action when that user already holds `owner` or `member` on the same clan team. The seeder is idempotent: creating an existing name is a no-op or a caught unique violation followed by the existing row. The primary tenant is created with the factory flag `is_primary`, and its clan team is inserted in that same transaction. The seed does not assign `owner` to a customer user and does not assume the primary row's id. The configured super-admin user, when that email already exists, receives no customer role from this seed. `sync_roles` is how a person keeps a single level on one team.

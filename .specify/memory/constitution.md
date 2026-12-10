@@ -24,6 +24,22 @@ Amendment 2.0.0 (2026-12-08)
   New product UI must not use React, Vue, Svelte, or Inertia.js.
 - Previously required Inertia + React UI is no longer compliant for new work.
 - The welcome route renders `resources/views/welcome.html`. HTML errors render `resources/views/errors/`.
+Amendment 2.1.0 (2026-12-10)
+- Principle III is named Clan Privacy. The clan is the privacy boundary.
+  The rule is unchanged: a person views and changes a clan's information only
+  while they are a member and that clan is the one they are working in.
+- A niche site may submit a new record into the clan it is attached to.
+  That submission cannot read or change records already kept for the clan.
+Amendment 2.2.0 (2026-12-10)
+- Principle III is expanded. The clan remains the boundary between teams.
+  A clan may have many clients. Clan-level membership covers every client
+  in the clan the person is working in. Client-level membership covers that
+  client only. A site attaches to a client.
+Amendment 2.3.0 (2026-12-10)
+- Principle III distinguishes clan owner and clan member from intern.
+  Owner and member work across every client in the working clan.
+  An intern may view that clan and comment in it, and may not see
+  another client's information.
 -->
 
 # W3RD Constitution
@@ -44,13 +60,15 @@ Agents MAY draft specifications, plans, and pull requests. Agents MUST stop at a
 
 **Rationale**: Drafting and verification can be delegated. Authority to change production and to deploy contracts stays with the owner.
 
-### III. Organization Privacy
+### III. Clan Privacy
 
-All customer work MUST use this application and one shared store of information. The organization is the privacy boundary. A person MUST be able to view and change organization-owned information only while they are a member of that organization and it is the organization they are working in. A refusal MUST NOT reveal whether another organization's information exists.
+All customer work MUST use this application and one shared store of information. The clan is the boundary between teams. A person MUST be able to view and change a clan's information only while that clan is the one they are working in, and only for the clients their role allows.
 
-A niche acquisition site is a channel in another repository that submits applications into this product. The specification for that channel defines how a site attaches to an organization.
+A clan MAY have many clients. A client belongs to one clan. A clan owner or clan member MUST be able to work across every client in the clan they are working in. An intern MUST be able to view that clan and comment in it, and MUST NOT see another client's information. A client-level role MUST let the person work only in that client. A refusal MUST NOT reveal whether another clan's information exists. A refusal to a person who cannot see a client MUST NOT reveal whether that client's information exists.
 
-**Rationale**: Customers share one product, and each customer's information stays inside the organization they are working in.
+A niche acquisition site is a channel in another repository that submits applications into this product. The specification for that channel defines how a site attaches to a client. A channel MAY add a new record to the client it is attached to. A channel MUST NOT view or change records already kept.
+
+**Rationale**: Teams share one product. Clan-level people can serve every client in the team they are working in. A client's own people stay inside that client.
 
 ### IV. Root-Anchored Application
 
@@ -115,4 +133,4 @@ Version numbers follow semantic versioning:
 
 Plans and reviews MUST check the work against these principles. Work that predates an amendment is brought into compliance by the next specification that touches it, or by an exception recorded in that specification and accepted by the owner.
 
-**Version**: 2.0.0 | **Ratified**: 2026-12-07 | **Last Amended**: 2026-12-08
+**Version**: 2.3.0 | **Ratified**: 2026-12-07 | **Last Amended**: 2026-12-10

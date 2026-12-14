@@ -1,66 +1,9 @@
 <!--
-Sync Impact Report
-- Version change: 2.4.0 → 2.5.0
-- Modified principles: none
-- Added principles:
-  - VIII. Historical Data
-- Removed sections: none
-- Templates requiring updates: none
-  Dependent commands read this file at runtime.
-- Follow-up TODOs: none
--->
-<!--
-Sync Impact Report
-- Version change: unratified template → 1.0.0
-- Modified principles:
-  - [PRINCIPLE_1_NAME] → I. Spec Before Implementation
-  - [PRINCIPLE_2_NAME] → II. Owner Approval Gate
-  - [PRINCIPLE_3_NAME] → III. Organization Privacy
-  - [PRINCIPLE_4_NAME] → IV. Root-Anchored Application
-  - [PRINCIPLE_5_NAME] → V. Contract Workspaces
-- Added principles:
-  - VI. Tests Prove Behavior
-  - VII. Small Surface
-- Added sections:
-  - Stack & Boundaries (replaces [SECTION_2_NAME])
-  - Development Workflow (replaces [SECTION_3_NAME])
-- Removed sections: none
-- Templates requiring updates: none
-  Dependent commands read this file at runtime.
-- Follow-up TODOs: none
--->
-<!--
-Amendment 2.0.0 (2026-12-08)
+Amendment 2.0.0 (2026-12-14)
 - Stack & Boundaries: product UI is server-rendered Jinja, HTMX, and Alpine.js.
   New product UI must not use React, Vue, Svelte, or Inertia.js.
 - Previously required Inertia + React UI is no longer compliant for new work.
 - The welcome route renders `resources/views/welcome.html`. HTML errors render `resources/views/errors/`.
-Amendment 2.1.0 (2026-12-10)
-- Principle III is named Clan Privacy. The clan is the privacy boundary.
-  The rule is unchanged: a person views and changes a clan's information only
-  while they are a member and that clan is the one they are working in.
-- A niche site may submit a new record into the clan it is attached to.
-  That submission cannot read or change records already kept for the clan.
-Amendment 2.2.0 (2026-12-10)
-- Principle III is expanded. The clan remains the boundary between teams.
-  A clan may have many clients. Clan-level membership covers every client
-  in the clan the person is working in. Client-level membership covers that
-  client only. A site attaches to a client.
-Amendment 2.3.0 (2026-12-10)
-- Principle III distinguishes clan owner and clan member from intern.
-  Owner and member work across every client in the working clan.
-  An intern may view that clan and comment in it, and may not see
-  another client's information.
-Amendment 2.4.0 (2026-12-14)
-- Principle III is named Team Privacy. The team is the privacy boundary.
-  A team may have many tenants. A tenant belongs to exactly one team.
-  Any role on the team the person is working in can view every tenant
-  in that team. The earlier client-only role and the intern exclusion
-  from other clients are removed. A site attaches to a tenant.
-Amendment 2.5.0 (2026-12-14)
-- Principle VIII, Historical Data, is added.
-  The application keeps stored records. A removal is a soft delete.
-  Closing a record and making a record unavailable are not deletes.
 -->
 
 # W3RD Constitution
@@ -83,7 +26,7 @@ Agents MAY draft specifications, plans, and pull requests. Agents MUST stop at a
 
 ### III. Team Privacy
 
-All customer work MUST use this application and one shared store of information. The team is the privacy boundary. A person MUST be able to view and change a team's information only while that team is the one they are working in.
+Work in this product MUST use this application and one shared store of information. The team is the privacy boundary. A person MUST be able to view and change a team's information only while that team is the one they are working in.
 
 A team MAY have many tenants. A tenant belongs to exactly one team. A person who holds any role on the team they are working in MUST be able to view every tenant in that team. A refusal MUST NOT reveal whether another team's information exists.
 
@@ -160,4 +103,4 @@ Version numbers follow semantic versioning:
 
 Plans and reviews MUST check the work against these principles. Work that predates an amendment is brought into compliance by the next specification that touches it, or by an exception recorded in that specification and accepted by the owner.
 
-**Version**: 2.5.0 | **Ratified**: 2026-12-07 | **Last Amended**: 2026-12-14
+**Version**: 2.0.0 | **Ratified**: 2026-12-07 | **Last Amended**: 2026-12-14

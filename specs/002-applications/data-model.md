@@ -1,0 +1,90 @@
+# Data Model: Applications
+
+Schema for [spec.md](spec.md). Types are Laravel for Rust schema types on Postgres. `table.id()` is an auto-incrementing big integer. Models use `u64`. Migrations are forward-only under `database/migrations/`.
+
+Teams, tenants, users, invitations, and `model_has_roles` are spec 001. This feature reads `teams.suspended_at`, `teams.deleted_at`, `tenants.deleted_at`, `tenants.team_id`, `tenants.name`, `tenants.domain`, `tenants.step_one_choices`, and `tenants.step_two_choices`. It does not add a tenant pause column and it does not add a `sites` table. Closing a tenant is spec 001's `deleted_at`. Applications and join offers are not soft-deleted. They stay on the review list in their final state.
+
+`query_for_current()` on `Application` filters `team_id` to the working team. Public form writes set `team_id` from the matched tenant and do not call `query_for_current()`.
+
+## Tenant columns this feature uses
+
+Spec 001 task T031 creates these columns on `tenants`. This feature does not migrate them again.
+
+| Column | Rust schema | Null | Rules |
+| --- | --- | --- | --- |
+| `team_id` | `foreign_id` to `teams.id` | no | Exactly one team. A team has many tenants. |
+| `name` | `string` | no | Display name. This is the name visitors see on the form, the join page, and the approval message. |
+| `domain` | `string` unique | yes | One bare hostname, stored lowercase. Example: `drewroberts.com`. No scheme, no path, no port, and no `www` prefix. Null until the owner sets it. A unique index allows many nulls. `www.drewroberts.com` is refused and is not a second row. |
+| `step_one_choices` | `json` | yes | Specialty and objective choices. A missing specialty on the request uses the tenant's general choices, which are the choices flagged general inside this document. |
+| `step_two_choices` | `json` | yes | Timeline, stage, and budget choices. |
+| `deleted_at` | `soft_deletes()` | yes | Set when the owner closes the tenant. Null while the tenant is open. Making a team available does not clear it. |
+
+A tenant is accepting applications only when `domain` is set, `deleted_at` is null, its team's `deleted_at` is null, and its team's `suspended_at` is null. There is no `form_key` and no `closed_at`. The public form path is `/forms/{domain}`.
+
+## applications
+
+| Column | Rust schema | Null | Rules |
+| --- | --- | --- | --- |
+| `id` | `id()` | no | Primary key. |
+| `team_id` | `foreign_id` to `teams.id` | no | Working-team scope. |
+| `tenant_id` | `foreign_id` to `tenants.id` | no | The tenant at submission. Changing `tenants.domain` leaves this row on the same tenant. |
+| `email` | `string` | no | Contact email from the form. |
+| `applicant_name` | `string` | no | The name on step 1. Column name avoids the reserved `name` on the tenant. |
+| `specialty` | `string` | no | |
+| `objective` | `string` | no | |
+| `campaign` | `json` | yes | Details the niche site passed. Stored, not interpreted. |
+| `timeline` | `string` | yes | Required before `submitted`. |
+| `stage` | `string` | yes | Required before `submitted`. |
+| `budget` | `string` | yes | Required before `submitted`. |
+| `brief` | `text` | yes | Required before `submitted`. |
+| `status` | `string` | no | `started`, `submitted`, `approved`, `declined`, or `joined`. Checked in the action. |
+| `tenant_type_at_approval` | `string` | yes | `member` or `founding`. Set only on approval, from the tenant's type at that moment. |
+| `decided_by_user_id` | `foreign_id` to `users.id` | yes | The owner who approved or declined. |
+| `decided_at` | `timestamp` | yes | |
+| `joined_at` | `timestamp` | yes | Set when a live offer is finished, including when the role does not change. |
+| `created_at`, `updated_at` | `timestamps()` | no | |
+
+Open means `status` is `started` or `submitted`. One open row per `tenant_id` and `email` is enforced by the step 1 transaction: lock the open row if it exists, otherwise insert. A partial unique index on `(tenant_id, email)` where `status` is `started` or `submitted` backs that rule. Confirm the partial-index helper in the installed schema docs before writing the migration. If that helper is absent, the transaction lock remains the rule and the migration uses a normal index on `(tenant_id, email, status)`.
+
+There is no `deleted_at`. A joined or declined row stays listable.
+
+## join_offers
+
+| Column | Rust schema | Null | Rules |
+| --- | --- | --- | --- |
+| `id` | `id()` | no | Primary key. Carried in the signed URL. |
+| `application_id` | `foreign_id` to `applications.id` | yes | Set for an application offer. Null for an invitation offer. |
+| `invitation_id` | `foreign_id` to `invitations.id` | yes | Set for an invitation offer. Null for an application offer. |
+| `expires_at` | `timestamp` | no | `laravel::now()` plus seven days when the offer is created. The signed URL uses the same instant. |
+| `replaced_at` | `timestamp` | yes | Set on the previous offer when a new one is sent. |
+| `consumed_at` | `timestamp` | yes | Set when the X sign-in finishes the offer. |
+| `created_at`, `updated_at` | `timestamps()` | no | |
+
+Exactly one of `application_id` and `invitation_id` is set. An application offer and an invitation offer do not replace each other. One live offer per application: `replaced_at` and `consumed_at` are both null. Sending again sets `replaced_at` on the live row and inserts the new row in the same transaction.
+
+## State transitions
+
+Application:
+
+1. Step 1 inserts `started`, or updates the open row's step 1 fields and leaves `submitted` as `submitted` when the visitor repeats step 1 before a decision.
+2. Step 2 on a `started` or `submitted` row sets the step 2 fields and `submitted`.
+3. Owner approval of `submitted` sets `approved`, `decided_by_user_id`, `decided_at`, and `tenant_type_at_approval`.
+4. Owner decline of `submitted` sets `declined`, `decided_by_user_id`, and `decided_at`.
+5. A second decision finds the row no longer `submitted` and leaves the first decision in place.
+6. Finishing the live offer sets `joined` and `joined_at`. A repeat of a consumed offer does not move the row again.
+
+`started` cannot enter `approved` or `declined`.
+
+## Relationships
+
+- `Tenant` belongs to `Team`. `Team` has many `Tenant`.
+- `Application` belongs to `Tenant`, `Team`, and optionally the deciding `User`.
+- `Application` has many `JoinOffer`.
+- `Invitation` has many `JoinOffer`.
+- Eager-load these with `.with(...)`. Laravel for Rust does not lazy-load relationships.
+
+## Context and session
+
+Public form handlers do not read `team_id` from `laravel::context`. CRM handlers do.
+
+Session key `join_offer_id` remembers the offer across the X redirect. It is not a membership and it is not a working team. Spec 001's `current_team_id` still chooses the working team after the join function returns.

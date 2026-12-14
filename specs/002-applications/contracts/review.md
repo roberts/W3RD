@@ -1,0 +1,36 @@
+# Contract: Review
+
+Signed-in CRM screens on the CRM host, behind `resolve_team`. Another team's id returns 404, and the body omits that name. A member or intern who attempts an owner action on the working team receives 403. Guests follow the framework login redirect.
+
+Screens extend `layouts.app`. HTMX swaps the list or the row the action changed. Rules for those screens are `docs/frontend.md`.
+
+## Tenant domain
+
+The bare domain and the two choice documents are fields on the spec 001 tenant form in `src/http/handlers/tenants.rs` and `resources/views/tenants/`. Adding a tenant is spec 001: an owner of the admin team approves it in `src/http/handlers/tenant_approvals.rs`, and a team may receive more than one. A new team has no tenants. This feature does not add a sites handler. The working-team owner edits an existing tenant. Member and intern are refused. A team owner is refused when they try to add a tenant. The operator receives 404 on the working-team edit in a team they do not belong to.
+
+| Action | Result |
+| --- | --- |
+| `edit`, `update` | Display name, short name, tenant type, one bare `domain`, and the two choice documents on a tenant the admin team already added. `domain` is normalized to a lowercase hostname. A scheme, a path, a `www` prefix, and a domain another tenant already uses are refused. Empty stays null. |
+| Changing `domain` | Applications keep the same `tenant_id`. The previous domain no longer matches. |
+| `destroy` | Spec 001 sets `tenants.deleted_at` and keeps the row. The public form for that domain then uses the period-ended sentence. |
+
+The visitor-facing name is `tenants.name`. There is no second name and no `form_key`.
+
+## Applications
+
+Handlers in `src/http/handlers/applications.rs`. Any role on the working team.
+
+| Action | Result |
+| --- | --- |
+| `index` | Every tenant's applications in the working team, including `started`. Columns include tenant, email, status, deciding owner, and `decided_at`. Eager-load those relations. Order by `id`. |
+| `show` | One application in the working team. A started application has no approve or decline control. |
+
+## Decisions
+
+| Handler | Action | Result |
+| --- | --- | --- |
+| `application_approvals.rs` | `store` | Owner. The row must be `submitted`. Stores the owner, the time, and the tenant type, inserts the live join offer, and queues one `ApplicationApproved` mail to the application email. The mail names that team and that tenant, and links to the join page. A row that is no longer `submitted` stays as the first decision and queues no second mail. |
+| `application_declines.rs` | `store` | Owner. The row must be `submitted`. Stores the owner and the time. Queues no mail and creates no account. |
+| `application_join_offers.rs` | `store` | Owner. The application is `approved` and not `joined`. Sets `replaced_at` on the live offer and queues one new message. The previous link stops finishing the join. |
+
+A started application has no route that approves or declines it. Calling the decision route returns the review page with the application still `started`.

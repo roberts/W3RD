@@ -77,7 +77,7 @@ Assign and change levels with the registrar, inside the same transaction as the 
 - Accept invitation: `sync_roles` to the invitation `role_name` on the clan team or the client team.
 - Promote or demote: `sync_roles` to the target level on that team. The last clan `owner` cannot be removed. A client team may be left with no `client-owner`.
 - Grant approval: `give_permission_to("application.approve")` on the clan team or one client team.
-- Remove, leave, or close: delete that team's assignments for the affected users. Closing a clan deletes its clan team assignments and each client team's assignments.
+- Remove, leave, or close: soft-delete that team's assignments for the affected users. The rows stay stored. Closing a clan soft-deletes its clan team assignments and each client team's assignments.
 
 `permission:assign-role writer 42 web --team-id=17` is the operator form of the same write. The id is `users.id`.
 

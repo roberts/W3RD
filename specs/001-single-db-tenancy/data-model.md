@@ -4,6 +4,8 @@ Schema adapted from [roberts/laravel-singledb-tenancy](https://github.com/robert
 
 Migrations are forward-only and live in `database/migrations/`. Permission tables are created by `spatie_permission::migrate`, which reads `PERMISSION_TEAMS`. A following migration adds foreign keys from the team columns to `teams.id`. Do not hand-write the five permission tables. `teams` and `clients` are application tables.
 
+Application removal is a soft delete. `soft_deletes()` adds `deleted_at`. The row stays, ordinary queries omit it, and nothing in this application erases a stored row. A foreign key's database `ON DELETE` clause is not the application's delete. Suspension uses `suspended_at` and is not a soft delete.
+
 ## tenants
 
 PHP source: README migration in `laravel-singledb-tenancy` (`Schema::create('tenants', ...)`).
@@ -20,7 +22,7 @@ PHP source: README migration in `laravel-singledb-tenancy` (`Schema::create('ten
 | `founded_by_user_id` | `foreign_id` to `users.id` | yes | Set only when `clan_type` is `founded`, and it is the owner created with the clan. Null on a team clan. Unique together with `source_client_id`. |
 | `created_at` | `timestamps()` | no | |
 | `updated_at` | `timestamps()` | no | |
-| `suspended_at` | `timestamp` nullable | yes | Null means active. Set means unavailable. The package README calls this soft delete. |
+| `suspended_at` | `timestamp` nullable | yes | Null means active. Set means unavailable. This is suspension, not a soft delete. |
 
 Indexes: unique `slug`, unique `domain`. At most one `is_primary = true` row. After the primary seed, exactly one row is true. Enforce that in the seed and in any later change that moves the mark, inside the same transaction as the write. A partial unique index may back the transaction when the schema builder can express it.
 
@@ -30,9 +32,9 @@ State:
 
 - **Active**: `suspended_at` is null. Resolution may select it. The switcher includes it when the user holds a role there.
 - **Suspended**: `suspended_at` is set. Resolution leaves the context empty, the same outcome as an unknown host, and the response does not confirm a customer. The row is omitted from the switcher. An owner close also removes that tenant's role assignments and pending invitations. An operator suspend sets `suspended_at` and leaves existing assignments in place. A super admin may reactivate, which clears `suspended_at` and dispatches `TenantReactivated`. Reactivation does not recreate memberships or invitations that the close already removed. People who still hold a role can work in the clan again.
-- **Force-deleted**: row removed. Allowed for a super admin when `is_primary` is false. Dispatches `TenantDeleted`. Database foreign keys remove invitations and team assignments.
+- **Soft-deleted**: `deleted_at` is set and the row stays. Allowed for a super admin when `is_primary` is false. Dispatches `TenantDeleted`. Ordinary queries omit the row. Related invitations and team assignments are soft-deleted with it and stay stored.
 
-Creating dispatches `TenantCreated`. The creating path fills `slug` from `name` when the slug is blank, inserts the clan team, and inserts the owner assignment on that team in the same transaction. Suspending, closing, or deleting the `is_primary` row fails before a row change.
+Creating dispatches `TenantCreated`. The creating path fills `slug` from `name` when the slug is blank, inserts the clan team, and inserts the owner assignment on that team in the same transaction. Suspending, closing, or soft-deleting the `is_primary` row fails before a row change.
 
 The primary tenant is seeded with `is_primary` true, the application name, slug `primary`, and the host from the application URL. The same transaction inserts that clan's team. Customer clans are inserted afterward with `is_primary` false, each with its own clan team. Their ids are whatever the database assigns.
 
@@ -43,7 +45,7 @@ A customer inside one clan. Spec 001 FR-028 through FR-032.
 | Column | Rust schema | Null | Rules |
 | --- | --- | --- | --- |
 | `id` | `id()` | no | Primary key. Not a Spatie team id. |
-| `tenant_id` | `foreign_id` to `tenants.id`, cascade delete | no | The clan that owns this client. |
+| `tenant_id` | `foreign_id` to `tenants.id`, on delete cascade; application removal is a soft delete and keeps the row | no | The clan that owns this client. |
 | `name` | `string` | no | Display name. Duplicates inside a clan are allowed. |
 | `slug` | `string` | no | Short name. Unique together with `tenant_id`. |
 | `client_type` | Postgres enum `client_type` | no | `intern` or `founding`. Default `intern`. The clan owner sets it. Approval copies it onto the application. |
@@ -53,7 +55,7 @@ A customer inside one clan. Spec 001 FR-028 through FR-032.
 
 Unique (`tenant_id`, `slug`). Index `tenant_id`.
 
-Model: `src/models/client.rs`, with policy and factory in that file. Creating a client inserts this row and its `teams` row in one transaction. Closing sets `suspended_at` and deletes that client team's role assignments, direct permission grants, and pending invitations. The clan team is left in place.
+Model: `src/models/client.rs`, with policy and factory in that file. Creating a client inserts this row and its `teams` row in one transaction. Closing sets `suspended_at` and soft-deletes that client team's role assignments, direct permission grants, and pending invitations. Those rows stay stored. The clan team is left in place.
 
 ## teams
 
@@ -62,8 +64,8 @@ The Spatie team. One row per clan and one row per client. `model_has_roles.team_
 | Column | Rust schema | Null | Rules |
 | --- | --- | --- | --- |
 | `id` | `id()` | no | The value passed to `for_team`. |
-| `tenant_id` | `foreign_id` to `tenants.id`, cascade delete | no | The clan this team belongs to. |
-| `client_id` | `foreign_id` to `clients.id`, cascade delete | yes | Null is the clan team. Set is that client's team. |
+| `tenant_id` | `foreign_id` to `tenants.id`, on delete cascade; application removal is a soft delete and keeps the row | no | The clan this team belongs to. |
+| `client_id` | `foreign_id` to `clients.id`, on delete cascade; application removal is a soft delete and keeps the row | yes | Null is the clan team. Set is that client's team. |
 | `created_at` | `timestamps()` | no | |
 | `updated_at` | `timestamps()` | no | |
 
@@ -85,7 +87,7 @@ pub struct User { /* existing fields */ }
 
 `password` and `remember_token` stay `#[serde(skip)]`.
 
-On user delete, the permission provider already deletes that morph's assignments (`Deleted<User>` listener inside `service_provider`).
+Application removal of a user is a soft delete and keeps the user row. The permission provider's `Deleted<User>` listener removes that morph's assignments only when a user row is actually removed, which this application does not do.
 
 ## Permission tables
 
@@ -142,14 +144,14 @@ Seeded names, all guard `web`:
 
 Indexes from the crate: index on `team_id`; unique (`team_id`, `name`, `guard_name`).
 
-Follow-up migration: nullable foreign key `team_id` references `teams.id`, null on delete. Global rows stay valid because the column is null.
+Follow-up migration: nullable foreign key `team_id` references `teams.id`, null on a database delete. Application removal is a soft delete and keeps the row. Global rows stay valid because the column is null.
 
 ### role_has_permissions
 
 | Column | Schema | Null | Rules |
 | --- | --- | --- | --- |
-| `permission_id` | big integer | no | FK to `permissions.id`, cascade delete. |
-| `role_id` | big integer | no | FK to `roles.id`, cascade delete. |
+| `permission_id` | big integer | no | FK to `permissions.id`, on delete cascade; application removal is a soft delete and keeps the row. |
+| `role_id` | big integer | no | FK to `roles.id`, on delete cascade; application removal is a soft delete and keeps the row. |
 
 Primary key: (`permission_id`, `role_id`). No `guard_name` and no `team_id` on this pivot. The guard and team come from the role and permission rows.
 
@@ -168,7 +170,7 @@ This pivot is the membership. One row means the user holds that role on that tea
 | Column | Schema | Null | Rules |
 | --- | --- | --- | --- |
 | `team_id` | big integer | no | `teams.id`. Required by the crate when teams are on. |
-| `role_id` | big integer | no | FK to `roles.id`, cascade delete. |
+| `role_id` | big integer | no | FK to `roles.id`, on delete cascade; application removal is a soft delete and keeps the row. |
 | `model_id` | big integer | no | `users.id`. |
 | `model_type` | string | no | `user`. |
 
@@ -176,9 +178,9 @@ Primary key: (`team_id`, `role_id`, `model_id`, `model_type`).
 
 Index: (`model_id`, `model_type`). Index: (`team_id`).
 
-Follow-up migration: `team_id` references `teams.id` and cascades on delete.
+Follow-up migration: `team_id` references `teams.id` and cascades on a database delete. Application removal is a soft delete and keeps the row.
 
-Application rule, enforced in the membership action: a `(team_id, model_id, model_type)` triple has at most one row. `sync_roles` replaces the previous level on that team. The last `owner` row on a clan team cannot be deleted or swapped to `member`. A client team may have zero `client-owner` rows.
+Application rule, enforced in the membership action: a `(team_id, model_id, model_type)` triple has at most one row. `sync_roles` replaces the previous level on that team. The last `owner` row on a clan team cannot be soft-deleted or swapped to `member`. A client team may have zero `client-owner` rows.
 
 ### model_has_permissions
 
@@ -193,11 +195,11 @@ W3RD table. Tenant-owned. Not part of either package.
 | Column | Schema | Null | Rules |
 | --- | --- | --- | --- |
 | `id` | `id()` | no | |
-| `tenant_id` | `foreign_id` to `tenants.id`, cascade delete | no | Set from the current tenant. |
-| `client_id` | `foreign_id` to `clients.id`, cascade delete | yes | Null invites onto the clan team. Set invites onto that client's team. The client must belong to `tenant_id`. |
+| `tenant_id` | `foreign_id` to `tenants.id`, on delete cascade; application removal is a soft delete and keeps the row | no | Set from the current tenant. |
+| `client_id` | `foreign_id` to `clients.id`, on delete cascade; application removal is a soft delete and keeps the row | yes | Null invites onto the clan team. Set invites onto that client's team. The client must belong to `tenant_id`. |
 | `email` | string | no | Stored in a normalized form the application uses for user emails. |
 | `role_name` | string | no | `member` or `intern` when `client_id` is null. `client-owner` or `client-member` when `client_id` is set. |
-| `invited_by` | `foreign_id` to `users.id` | no | The owner who sent it. Restrict on delete, or set null only if the product later allows owners to be removed while invites remain. First version: restrict, and the close action deletes invitations before user deletion is relevant. |
+| `invited_by` | `foreign_id` to `users.id` | no | The owner who sent it. Restrict on a database delete, or set null only if the product later allows owners to be removed while invites remain. First version: restrict on a database delete. Application removal is a soft delete, and the close action soft-deletes invitations. The rows stay stored. |
 | `expires_at` | timestamp | no | `laravel::now()` plus 7 days at insert. |
 | `revoked_at` | timestamp | yes | Set when the owner revokes. |
 | `accepted_at` | timestamp | yes | Set when acceptance assigns the role. |
@@ -212,7 +214,7 @@ Acceptance assigns the Spatie role named `role_name` on the clan team or the cli
 
 ## Tenant-owned tables added later
 
-The migration that creates a later tenant-owned table declares `tenant_id` as a big integer, not null, indexed, with a foreign key to `tenants.id` and cascade delete. A table kept for one client also declares `client_id`, not null, indexed, with a foreign key to `clients.id` and cascade delete. There is no follow-up command that adds the column to an existing table.
+The migration that creates a later tenant-owned table declares `tenant_id` as a big integer, not null, indexed, with a foreign key to `tenants.id` and on delete cascade; application removal is a soft delete and keeps the row. A table kept for one client also declares `client_id`, not null, indexed, with a foreign key to `clients.id` and on delete cascade; application removal is a soft delete and keeps the row. There is no follow-up command that adds the column to an existing table.
 
 Every model stored in such a table is tenant-owned: `query_for_current()` sits beside that model's policy and factory, creates copy the context tenant id, and the policy returns 404 when `tenant_id` is not the context tenant. Client-owned rows also return 404 when the caller is an intern, or has no clan role and no role on that `client_id`, except an application row whose joined user is that intern. The body omits the other client's name. `users` has no `tenant_id`. The `tenants` table is the clan list. The super-admin index queries it directly.
 

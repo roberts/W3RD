@@ -33,7 +33,7 @@ Subdomain mode treats the host as the full `domain` column, which is how the pac
 
 ## Cache
 
-The application cache store holds the entries. Production uses the database store. Keys use the prefix `tenant_resolution:` and a TTL of 3600 seconds unless `TENANT_CACHE_TTL` overrides it. Entries cover domain lookup, whether any tenant exists, and the primary tenant row. Create, suspend, reactivate, slug change, domain change, primary-mark change, and force delete forget the affected keys. `tenancy:cache:clear` drops them. Caching can be turned off with `TENANT_CACHE_ENABLED=false`.
+The application cache store holds the entries. Production uses the database store. Keys use the prefix `tenant_resolution:` and a TTL of 3600 seconds unless `TENANT_CACHE_TTL` overrides it. Entries cover domain lookup, whether any tenant exists, and the primary tenant row. Create, suspend, reactivate, slug change, domain change, primary-mark change, and soft delete forget the affected keys. `tenancy:cache:clear` drops them. Caching can be turned off with `TENANT_CACHE_ENABLED=false`.
 
 ## Commands
 

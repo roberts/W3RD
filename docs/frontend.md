@@ -15,7 +15,7 @@ Constitution 2.0.0 requires this. The public landing page is `resources/views/we
 
 | The change | Where it lives |
 | --- | --- |
-| Server data: create, update, delete, search, filter | An HTMX request. The handler returns HTML. |
+| Server data: create, update, soft-delete, search, filter | An HTMX request. The handler returns HTML. A soft delete keeps the stored record and stops offering it. |
 | Local interface: a menu, a dialog, a toggle | Alpine.js on the element. |
 | A live update from someone else | A broadcast, then HTMX reloads the fragment that changed. |
 | Anything a person must be able to do with scripts off | The HTML itself: links, forms, and readable content. |

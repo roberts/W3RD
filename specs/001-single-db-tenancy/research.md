@@ -20,7 +20,7 @@ The PHP package is the starting point for resolution, isolation, lifecycle, cach
 
 | PHP package behavior | Rust adaptation |
 | --- | --- |
-| `tenants` table: `name`, unique `slug`, nullable unique `domain`, timestamps, soft delete | Same columns. Suspension is a nullable `suspended_at` timestamp. See the column-name decision below. |
+| `tenants` table: `name`, unique `slug`, nullable unique `domain`, timestamps, soft delete | Same columns. Removal is a soft delete through `deleted_at` and keeps the row. Suspension is a separate nullable `suspended_at` timestamp. See the column-name decision below. |
 | Resolve tenant from the request host (`DomainResolver`, middleware `tenant`, `tenant:domain`, `tenant:subdomain`) | `src/http/middleware/resolve_tenant.rs` reads `request.host()`. Outside production, `FORCE_TENANT_DOMAIN` still selects that domain. The order after that is the product order in [tenant-resolution.md](contracts/tenant-resolution.md). |
 | `TenantContext`, `current_tenant()`, `runWith`, `runWithout` | `laravel::context` on the request task. A queued job dispatched from that request inherits the context values (`docs/context.md`). `tokio::spawn` drops context; work that must keep it uses `laravel::task::spawn`. |
 | `TenantScope` + `HasTenant` global scope | No global scope exists in Laravel for Rust 0.2. `query_for_current()` on the tenant-owned model applies the filter. The model policy returns 404 when `tenant_id` is not the context tenant. |
@@ -30,7 +30,7 @@ The PHP package is the starting point for resolution, isolation, lifecycle, cach
 | Unknown host falls back to tenant id 1 | Left in the PHP package. Here the context stays empty, reads return nothing, and writes fail. The response does not confirm a customer. |
 | Unresolved strategy `continue`, `exception`, `redirect` | The empty-context outcome is the product behavior. Those three strategies are not configuration. |
 | Suspended tenant returns 403 on resolution | Left in the PHP package. A suspended or closed host uses the same empty-context path as an unknown host. Owner "close" sets `suspended_at` and removes that tenant's role assignments and invitations. |
-| Tenant id 1 cannot be deleted | The row with `is_primary` set cannot be suspended or deleted. The id is whatever the database assigns. |
+| Primary row cannot be removed | The row with `is_primary` set cannot be suspended or soft-deleted. The id is whatever the database assigns. A soft delete keeps the row. |
 | `TenantCreated`, `TenantResolved`, `TenantSuspended`, `TenantReactivated`, `TenantDeleted` | One `src/events/tenancy.rs` module, dispatched with `laravel` events. |
 | Cache by domain, existence, and primary tenant (`tenant_resolution:` prefix, TTL 3600) | The application cache. Production uses the database store (`CACHE_STORE=database`). The `redis` feature is not enabled. TTL comes from config and defaults to 3600 seconds. Slug, domain, suspension, and primary-mark changes forget the affected keys. |
 | `tenancy:info`, `tenancy:cache:clear`, `tenancy:cache-fallback-status` | Those three commands live under `src/console/`. |
@@ -46,7 +46,7 @@ The PHP package is the starting point for resolution, isolation, lifecycle, cach
 
 ### Decision
 
-Store suspension in `tenants.suspended_at`, a nullable timestamp. Active tenants are rows where `suspended_at` is null. Do not call the schema helper `soft_deletes()`, which creates `deleted_at`.
+Store suspension in `tenants.suspended_at`, a nullable timestamp. Active tenants are rows where `suspended_at` is null. Suspension is not a delete. Do not use `deleted_at` for it. A removal is a soft delete: call `soft_deletes()`, which creates `deleted_at`, keep the row, and omit it from ordinary queries.
 
 ### Rationale
 
@@ -54,7 +54,7 @@ The package README migration is `softDeletes('suspended_at')`. The package model
 
 ### Alternatives considered
 
-- `soft_deletes()` / `deleted_at`. Closer to the PHP model's default trait, further from the published migration.
+- Using `soft_deletes()` / `deleted_at` as the suspension column. That mixes a reversible suspension with a soft delete. Removal uses `deleted_at`. Suspension stays `suspended_at`.
 - A status string. Loses the package's suspend and reactivate timestamps.
 
 ## Current clan and domain resolution
@@ -122,7 +122,7 @@ The super admin remains the configured email. `Registrar::before` may allow only
 
 `tenants.clan_type` is a Postgres enum, `team` or `founded`. `clients.client_type` is a Postgres enum, `intern` or `founding`, default `intern`. Approval copies `client_type` onto the application. An intern join assigns `intern` on the source clan team. A founding join inserts a `founded` tenant with `source_client_id` and `founded_by_user_id` in the same transaction as its clan team and `owner` assignment. The unique pair (`source_client_id`, `founded_by_user_id`) refuses a second founded clan.
 
-Creating a clan inserts the tenant with `clan_type = team`, inserts its clan team (`teams.client_id` null), and assigns `owner` on that team id inside one `db::transaction`. Creating a client inserts the client, its `client_type`, and its team inside one transaction and does not assign a client role to the clan owner. Accepting an invitation assigns `role_name` on the clan team or the named client team and sets `accepted_at` in that same transaction. It does not change `current_tenant_id` when the person is already working in a clan. Removing a member, leaving, or closing the clan deletes the affected team assignments inside the action's transaction. The last remaining clan `owner` cannot be removed or replaced with `member`. A client may have zero `client-owner` assignments. That refusal lives in the action, and a test calls the action directly.
+Creating a clan inserts the tenant with `clan_type = team`, inserts its clan team (`teams.client_id` null), and assigns `owner` on that team id inside one `db::transaction`. Creating a client inserts the client, its `client_type`, and its team inside one transaction and does not assign a client role to the clan owner. Accepting an invitation assigns `role_name` on the clan team or the named client team and sets `accepted_at` in that same transaction. It does not change `current_tenant_id` when the person is already working in a clan. Removing a member, leaving, or closing the clan soft-deletes the affected team assignments inside the action's transaction. The rows stay stored. The last remaining clan `owner` cannot be removed or replaced with `member`. A client may have zero `client-owner` assignments. That refusal lives in the action, and a test calls the action directly.
 
 Package commands used by operators: `permission:create-permission`, `permission:create-role`, `permission:assign-role` with `--team-id`, `permission:show`, and `permission:cache-reset`.
 

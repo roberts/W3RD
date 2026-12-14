@@ -1,5 +1,16 @@
 <!--
 Sync Impact Report
+- Version change: 2.4.0 → 2.5.0
+- Modified principles: none
+- Added principles:
+  - VIII. Historical Data
+- Removed sections: none
+- Templates requiring updates: none
+  Dependent commands read this file at runtime.
+- Follow-up TODOs: none
+-->
+<!--
+Sync Impact Report
 - Version change: unratified template → 1.0.0
 - Modified principles:
   - [PRINCIPLE_1_NAME] → I. Spec Before Implementation
@@ -40,11 +51,21 @@ Amendment 2.3.0 (2026-12-10)
   Owner and member work across every client in the working clan.
   An intern may view that clan and comment in it, and may not see
   another client's information.
+Amendment 2.4.0 (2026-12-14)
+- Principle III is named Team Privacy. The team is the privacy boundary.
+  A team may have many tenants. A tenant belongs to exactly one team.
+  Any role on the team the person is working in can view every tenant
+  in that team. The earlier client-only role and the intern exclusion
+  from other clients are removed. A site attaches to a tenant.
+Amendment 2.5.0 (2026-12-14)
+- Principle VIII, Historical Data, is added.
+  The application keeps stored records. A removal is a soft delete.
+  Closing a record and making a record unavailable are not deletes.
 -->
 
 # W3RD Constitution
 
-W3RD (`github.com/roberts/W3RD`) is the system of record that receives niche-client applications and carries approved work through managed software and smart-contract delivery. Public acquisition sites live in other repositories. This charter is the supreme, versioned law for contributors and agents.
+W3RD (`github.com/roberts/W3RD`) is the system of record that receives applications for niche tenants and carries approved work through managed software and smart-contract delivery. Public acquisition sites live in other repositories. This charter is the supreme, versioned law for contributors and agents.
 
 ## Core Principles
 
@@ -60,15 +81,15 @@ Agents MAY draft specifications, plans, and pull requests. Agents MUST stop at a
 
 **Rationale**: Drafting and verification can be delegated. Authority to change production and to deploy contracts stays with the owner.
 
-### III. Clan Privacy
+### III. Team Privacy
 
-All customer work MUST use this application and one shared store of information. The clan is the boundary between teams. A person MUST be able to view and change a clan's information only while that clan is the one they are working in, and only for the clients their role allows.
+All customer work MUST use this application and one shared store of information. The team is the privacy boundary. A person MUST be able to view and change a team's information only while that team is the one they are working in.
 
-A clan MAY have many clients. A client belongs to one clan. A clan owner or clan member MUST be able to work across every client in the clan they are working in. An intern MUST be able to view that clan and comment in it, and MUST NOT see another client's information. A client-level role MUST let the person work only in that client. A refusal MUST NOT reveal whether another clan's information exists. A refusal to a person who cannot see a client MUST NOT reveal whether that client's information exists.
+A team MAY have many tenants. A tenant belongs to exactly one team. A person who holds any role on the team they are working in MUST be able to view every tenant in that team. A refusal MUST NOT reveal whether another team's information exists.
 
-A niche acquisition site is a channel in another repository that submits applications into this product. The specification for that channel defines how a site attaches to a client. A channel MAY add a new record to the client it is attached to. A channel MUST NOT view or change records already kept.
+A niche acquisition site is a channel in another repository that submits applications into this product. The specification for that channel defines how a site attaches to a tenant. A channel MAY add a new record to the tenant it is attached to. A channel MUST NOT view or change records already kept.
 
-**Rationale**: Teams share one product. Clan-level people can serve every client in the team they are working in. A client's own people stay inside that client.
+**Rationale**: People share one product and work in one team at a time. Anyone on that team can see its tenants. Another team's information stays hidden.
 
 ### IV. Root-Anchored Application
 
@@ -93,6 +114,12 @@ Application changes MUST include feature tests of this application's behavior. C
 Contributors and agents MUST prefer the existing Laravel Rust patterns, a shallow structure, and the feature's domain names. A new directory MUST appear only when a specification introduces that domain. An abstraction MUST be added only when a specification shows a second concrete caller.
 
 **Rationale**: Empty modules and speculative wrappers cost more to maintain than the feature they were meant to serve.
+
+### VIII. Historical Data
+
+The application values historical data. A stored record MUST remain. A removal MUST be a soft delete: ordinary use stops offering the record, and the record is not erased. Closing a record and making a record unavailable are not deletes, and those actions MUST keep the record as well.
+
+**Rationale**: Applications, memberships, and decisions stay available for later review. Erasing a row would destroy that history.
 
 ## Stack & Boundaries
 
@@ -133,4 +160,4 @@ Version numbers follow semantic versioning:
 
 Plans and reviews MUST check the work against these principles. Work that predates an amendment is brought into compliance by the next specification that touches it, or by an exception recorded in that specification and accepted by the owner.
 
-**Version**: 2.3.0 | **Ratified**: 2026-12-07 | **Last Amended**: 2026-12-10
+**Version**: 2.5.0 | **Ratified**: 2026-12-07 | **Last Amended**: 2026-12-14

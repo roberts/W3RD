@@ -16,7 +16,7 @@ Resource `tenants`. Product copy says clan. The route key is `slug`.
 | `create` / `store` | Signed-in user | In one transaction, inserts a customer tenant with `is_primary` false and `clan_type = team`, inserts the clan team, and assigns global role `owner` on that team. Sets `current_tenant_id` when the user was in none. Dispatches `TenantCreated`. Duplicate slug returns a validation error. A `founded` clan is not created on this route. |
 | `show` | `clan.view` in the current tenant | Name, slug, and domain. |
 | `edit` / `update` | `clan.update` | Changes `name`, `slug`, and `domain`. Slug and domain stay unique. Memberships stay on the same id. A slug or domain change forgets the affected resolution-cache keys. |
-| `destroy` | `clan.close`, and the caller is not closing the `is_primary` row | In one transaction, sets `suspended_at`, deletes the clan team's and each client team's role and direct permission assignments, and deletes pending invitations. Forgets `current_tenant_id` when it pointed here. Dispatches `TenantSuspended`. The clan disappears from the switcher, and its host resolves like an unknown host. |
+| `destroy` | `clan.close`, and the caller is not closing the `is_primary` row | In one transaction, sets `suspended_at`, soft-deletes the clan team's and each client team's role and direct permission assignments, and soft-deletes pending invitations. The rows stay stored. Forgets `current_tenant_id` when it pointed here. Dispatches `TenantSuspended`. The clan disappears from the switcher, and its host resolves like an unknown host. |
 
 Switcher: `PUT` current tenant. Body is the target tenant id. The target must be active and the user must hold a role there. The session stores `current_tenant_id`. The next primary-host response shows only that tenant. Switching does not reveal the previous tenant's data.
 
@@ -31,7 +31,7 @@ Resource `clients`, nested under the current tenant. Product copy says client.
 | `index` | A clan role, or any client role in this tenant | Clan roles see every open client. A person with only client roles sees the clients where they hold a role. Closed clients are omitted. |
 | `store` | `clan.update` | In one transaction, inserts the client, its `client_type` (`intern` by default, or `founding`), and its team. Duplicate slug inside the clan returns a validation error. No client role is copied onto the clan owner. |
 | `update` | `client.update` for that client, including a clan owner | Changes `name`, `slug`, and `client_type`. The team id stays the same. A `client_type` change does not rewrite `client_type_at_approval` on applications already approved. |
-| `destroy` | `client.close` for that client, including a clan owner | Sets `suspended_at`, deletes that client team's assignments and direct grants, and deletes its pending invitations. Other clients and the clan team stay. |
+| `destroy` | `client.close` for that client, including a clan owner | Sets `suspended_at`, soft-deletes that client team's assignments and direct grants, and soft-deletes its pending invitations. The rows stay stored. Other clients and the clan team stay. |
 
 Client focus: `PUT` the current client. The target must be open and visible to the caller. The session stores `current_client_id`. Switching clans clears a focused client that belongs to the previous clan.
 
@@ -43,7 +43,7 @@ Resource `memberships`, nested under the current tenant for clan roles and under
 | --- | --- | --- |
 | `index` | `membership.view` or `client-membership.view` | Name and email of users with a role on that team, plus each user's level. The query eager-loads the user and uses a stable `ORDER BY`. Other tenants and other clients are omitted for a client-only caller. |
 | `update` | `membership.promote` or `client-membership.promote` | `sync_roles` to the target level for this team. Clan targets are `owner`, `member`, and `intern`. Refused when the change would leave the clan team with zero owners. A client team may be left with no `client-owner`. |
-| `destroy` | `membership.remove` or `client-membership.remove` | Deletes that user's assignment for this team. Refused for the last clan owner. The user's next request cannot read that team. |
+| `destroy` | `membership.remove` or `client-membership.remove` | Soft-deletes that user's assignment for this team. The row stays stored. Refused for the last clan owner. The user's next request cannot read that team. |
 
 ## Invitations
 
@@ -62,7 +62,7 @@ Routes use `resolve_tenant`, authentication, the super-admin email check, and `a
 | --- | --- |
 | List and show any tenant | Includes suspended rows. This query reads the `tenants` table. |
 | Suspend / reactivate | Sets or clears `suspended_at` on a customer row. The primary row is refused. Suspend leaves existing role assignments in place and drops the clan from the switcher until reactivation. Reactivate dispatches `TenantReactivated` and does not recreate assignments an owner close already removed. |
-| Force delete | Refused for the `is_primary` row. Other rows are deleted and dispatch `TenantDeleted` |
+| Soft delete | Refused for the `is_primary` row. Other rows are soft-deleted (`deleted_at` set, row kept) and dispatch `TenantDeleted` |
 
 These screens do not list another tenant's invitations or future customer records unless the operator switches into a tenant where they hold a role.
 

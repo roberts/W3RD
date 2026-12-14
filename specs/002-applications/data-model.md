@@ -6,6 +6,15 @@ Teams, tenants, users, invitations, and `model_has_roles` are spec 001. This fea
 
 `query_for_current()` on `Application` filters `team_id` to the working team. Public form writes set `team_id` from the matched tenant and do not call `query_for_current()`.
 
+Closed sets follow constitution principle IX. Each is a Rust enum deriving `Enum`, stored in a `string` column under its Serde name. The migration does not list the names again and does not add a Postgres enum type. `#[serde(rename_all = "snake_case")]`.
+
+| Enum | File | Column | Stored names |
+| --- | --- | --- | --- |
+| `ApplicationStatus` | `src/models/application.rs` | `applications.status` | `started`, `submitted`, `approved`, `declined`, `joined` |
+| `TenantType` | `src/support/tenancy.rs` | `applications.tenant_type_at_approval` | `member`, `founding` |
+
+`TenantType` is the spec 001 enum. This feature does not define a second type for the same names. Specialty, objective, timeline, stage, and budget stay strings because the tenant's choice documents supply them.
+
 ## Tenant columns this feature uses
 
 Spec 001 task T031 creates these columns on `tenants`. This feature does not migrate them again.
@@ -37,8 +46,8 @@ A tenant is accepting applications only when `domain` is set, `deleted_at` is nu
 | `stage` | `string` | yes | Required before `submitted`. |
 | `budget` | `string` | yes | Required before `submitted`. |
 | `brief` | `text` | yes | Required before `submitted`. |
-| `status` | `string` | no | `started`, `submitted`, `approved`, `declined`, or `joined`. Checked in the action. |
-| `tenant_type_at_approval` | `string` | yes | `member` or `founding`. Set only on approval, from the tenant's type at that moment. |
+| `status` | `string` | no | Model field `ApplicationStatus`. Stored text `started`, `submitted`, `approved`, `declined`, or `joined`. |
+| `tenant_type_at_approval` | `string` | yes | Model field `TenantType`. Stored text `member` or `founding`. Set only on approval, from the tenant's type at that moment. Null until then. |
 | `decided_by_user_id` | `foreign_id` to `users.id` | yes | The owner who approved or declined. |
 | `decided_at` | `timestamp` | yes | |
 | `joined_at` | `timestamp` | yes | Set when a live offer is finished, including when the role does not change. |

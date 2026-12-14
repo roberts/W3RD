@@ -64,6 +64,16 @@ The application values historical data. A stored record MUST remain. A removal M
 
 **Rationale**: Applications, memberships, and decisions stay available for later review. Erasing a row would destroy that history.
 
+### IX. Closed Values
+
+A column that stores one of a fixed set of names MUST be a Rust enum on the model that owns the column. The enum MUST derive `Clone`, `Debug`, `Serialize`, `Deserialize`, and `Enum`. `#[serde(rename_all)]` or `#[serde(rename)]` MUST decide the stored text. The migration MUST store that text in a text column. The same enum MUST be the form field and the query value for that set.
+
+The enum MUST live in the model file that owns the column. An enum used by more than one model MUST live in `src/support/`.
+
+The application MUST NOT add a Postgres enum type for these names, and the migration MUST NOT list the names a second time on the column. A variant that carries data MUST use `db::Json` and a JSON column. Names, addresses, emails, and other free text stay strings.
+
+**Rationale**: One list defines the names. The compiler rejects an unknown value when the row is read or written, and the database does not keep a second list.
+
 ## Stack & Boundaries
 
 - Product UI MUST be server-rendered Jinja templates under `resources/views/`, styled with Tailwind. HTMX MUST drive server-backed interaction. Alpine.js MUST be limited to light client-side state.

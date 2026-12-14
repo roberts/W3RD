@@ -8,7 +8,16 @@ Migrations are forward-only and live in `database/migrations/`. Permission table
 
 Application removal is a soft delete. `soft_deletes()` adds `deleted_at`. The row stays, ordinary queries omit it, and nothing in this application erases a stored row. A foreign key's database `ON DELETE` clause is not the application's delete. Making a team unavailable uses `teams.suspended_at` and is not a soft delete. Closing a team or a tenant sets `deleted_at`.
 
-`team_type` and `tenant_type` are strings checked in the action. Do not add a Postgres enum for them.
+Closed sets follow constitution principle IX. Each is a Rust enum deriving `Enum`, stored in a `string` column under its Serde name. The migration does not list the names again and does not add a Postgres enum type.
+
+| Enum | File | Column | Stored names |
+| --- | --- | --- | --- |
+| `TeamType` | `src/models/team.rs` | `teams.team_type` | `ordinary`, `founded` |
+| `TenantType` | `src/support/tenancy.rs` | `tenants.tenant_type` | `member`, `founding` |
+| `InvitationRole` | `src/models/invitation.rs` | `invitations.role_name` | `member`, `intern` |
+| `TeamRoleName` | `src/models/team.rs` | Spatie `roles.name`, written by this application | `owner`, `member`, `intern` |
+
+`TenantType` is shared with spec 002, which copies it onto an application at approval. `TeamRoleName` is the name this application passes when it seeds a role or assigns one. The package column stays text because the package creates it. `#[serde(rename_all = "snake_case")]` on each enum.
 
 ## teams
 
@@ -20,7 +29,7 @@ The privacy boundary and the Spatie team. One row per team. Spec 001 FR-001, FR-
 | `name` | `string` | no | Display name. Duplicates across teams are allowed. |
 | `slug` | `string` unique | no | Short name. Unique across the product. The creator supplies a new slug when it is taken. |
 | `address` | `string` unique | yes | The CRM admin address on W3RD.io. It does not choose the working team. Null until an owner sets it. |
-| `team_type` | `string` | no | `ordinary` or `founded`. Default `ordinary`. A person creating a team stores `ordinary`. A founding join stores `founded`. Setup stores `ordinary` on the primary team. The value is not changed afterward. |
+| `team_type` | `string` | no | Model field `TeamType`. Default stored text `ordinary`. A person creating a team stores `ordinary`. A founding join stores `founded`. Setup stores `ordinary` on the primary team. The value is not changed afterward. |
 | `is_primary` | `boolean`, default false | no | Exactly one row is true. That row is the primary team, and it is the admin team. Setup sets it. A team a person creates stays false. |
 | `suspended_at` | `timestamp` | yes | Null means available. Set means the operator has paused the team. This is not a soft delete. Clearing it does not clear `deleted_at`. |
 | `deleted_at` | `soft_deletes()` | yes | Set when an owner closes the team. The row stays. The primary team cannot be closed. |
@@ -50,7 +59,7 @@ A tenant belongs to exactly one team. Spec 001 FR-028 through FR-034. Many tenan
 | `team_id` | `foreign_id` to `teams.id` | no | The one team this tenant belongs to. Restrict on a database delete. Application close keeps the row. |
 | `name` | `string` | no | Display name. This is the name visitors see. Duplicates inside a team are allowed. |
 | `slug` | `string` | no | Short name. Unique together with `team_id`. |
-| `tenant_type` | `string` | no | `member` or `founding`. Default `member`. The team owner sets it after the tenant exists. Approval copies it onto the application. A later project type is reserved and is not stored by this feature. |
+| `tenant_type` | `string` | no | Model field `TenantType`. Default stored text `member`. The team owner sets it after the tenant exists. Approval copies it onto the application. A later project type is reserved and is not stored by this feature. |
 | `domain` | `string` unique | yes | One bare hostname, such as `drewroberts.com`. Lowercase. No scheme, no path, and no `www` prefix. Null until the team owner sets it. A unique index allows many nulls. This is not `teams.address`. |
 | `step_one_choices` | `json` | yes | Choices for step 1 of the public form. Spec 002 defines how they are used. |
 | `step_two_choices` | `json` | yes | Choices for step 2 of the public form. Spec 002 defines how they are used. |
@@ -124,7 +133,7 @@ Seeded names, all guard `web`:
 | Column | Schema | Null | Rules |
 | --- | --- | --- | --- |
 | `id` | big integer, auto-increment, primary | no | |
-| `name` | string | no | `owner`, `member`, or `intern`. |
+| `name` | string | no | Package column. This application writes `TeamRoleName`: `owner`, `member`, or `intern`. |
 | `guard_name` | string | no | `web`. |
 | `team_id` | big integer | yes | Null means a global role. This feature seeds global roles only. A non-null value would be a role that exists only for that team, which this feature does not create. |
 | `created_at` | timestamp | yes | |
@@ -188,7 +197,7 @@ W3RD table. Team-owned. Not part of either package.
 | `id` | `id()` | no | |
 | `team_id` | `foreign_id` to `teams.id` | no | The team that issued the invitation. |
 | `email` | string | no | Stored in the normalized form the application uses for user emails. |
-| `role_name` | string | no | `member` or `intern`. |
+| `role_name` | `string` | no | Model field `InvitationRole`. Stored text `member` or `intern`. |
 | `invited_by` | `foreign_id` to `users.id` | no | The owner who sent it. Restrict on a database delete. Application removal is a soft delete. |
 | `expires_at` | timestamp | no | `laravel::now()` plus 7 days at insert. |
 | `accepted_at` | timestamp | yes | Set when acceptance assigns the role. |

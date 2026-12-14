@@ -2,7 +2,7 @@
 
 **Input**: Design documents from `/specs/001-single-db-tenancy/`
 
-**Prerequisites**: plan.md (required), spec.md (required for user stories), research.md, data-model.md, contracts/, quickstart.md, `.specify/memory/constitution.md` (2.5.1)
+**Prerequisites**: plan.md (required), spec.md (required for user stories), research.md, data-model.md, contracts/, quickstart.md, `.specify/memory/constitution.md` (2.1.0)
 
 **Tests**: Constitution principle VI and spec success criteria SC-003, SC-005, SC-006, and SC-009 through SC-013 require feature tests of this application's behavior. The spec does not request test-first development. Write each story's tests after its behavior, in the same story, and prove the story before its checkpoint.
 

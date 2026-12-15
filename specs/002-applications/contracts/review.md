@@ -6,11 +6,11 @@ Screens extend `layouts.app`. HTMX swaps the list or the row the action changed.
 
 ## Tenant domain
 
-The bare domain and the two choice documents are fields on the spec 001 tenant form in `src/http/handlers/tenants.rs` and `resources/views/tenants/`. Adding a tenant is spec 001: an owner of the admin team approves it in `src/http/handlers/tenant_approvals.rs`, and a team may receive more than one. A new team has no tenants. This feature does not add a sites handler. The working-team owner edits an existing tenant. Member and intern are refused. A team owner is refused when they try to add a tenant. The operator receives 404 on the working-team edit in a team they do not belong to.
+The bare domain, the specialty list, and the two choice documents are fields on the spec 001 tenant form in `src/http/handlers/tenants.rs` and `resources/views/tenants/`. The specialty list is `step_one_choices`: each entry names one specialty and the objectives shown for it. Step 2 is `step_two_choices`: each entry is a key, a label, and its choices. The niche form accepts the keys `timeline`, `stage`, and `budget`. Another key is refused on save. Adding a tenant is spec 001: an owner of the admin team approves it in `src/http/handlers/tenant_approvals.rs`, and a team may receive more than one. A new team has no tenants. This feature does not add a sites handler. The working-team owner edits an existing tenant. Member and intern are refused. A team owner is refused when they try to add a tenant. The operator receives 404 on the working-team edit in a team they do not belong to.
 
 | Action | Result |
 | --- | --- |
-| `edit`, `update` | Display name, short name, tenant type, one bare `domain`, and the two choice documents on a tenant the admin team already added. `domain` is normalized to a lowercase hostname. A scheme, a path, a `www` prefix, and a domain another tenant already uses are refused. Empty stays null. |
+| `edit`, `update` | Display name, short name, tenant type, one bare `domain`, the specialty list, and the two choice documents on a tenant the admin team already added. `domain` is normalized to a lowercase hostname. A scheme, a path, a `www` prefix, and a domain another tenant already uses are refused. Empty stays null. |
 | Changing `domain` | Applications keep the same `tenant_id`. The previous domain no longer matches. |
 | `destroy` | Spec 001 sets `tenants.deleted_at` and keeps the row. The public form for that domain then uses the period-ended sentence. |
 
@@ -23,7 +23,7 @@ Handlers in `src/http/handlers/applications.rs`. Any role on the working team.
 | Action | Result |
 | --- | --- |
 | `index` | Every tenant's applications in the working team, including `started`. Columns include tenant, email, status, deciding owner, and `decided_at`. Eager-load those relations. Order by `id`. |
-| `show` | One application in the working team. A started application has no approve or decline control. |
+| `show` | One application in the working team. It shows the form name, the step 2 labels and values, the brief, and an X username or GitHub username when one is present. The niche form leaves both usernames empty, so those lines are omitted. A started application has no approve or decline control. |
 
 ## Decisions
 

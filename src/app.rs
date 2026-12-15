@@ -1,5 +1,6 @@
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, model};
+use spatie_honeypot::service_provider as honeypot_provider;
 use spatie_permission::{PermissionConfig, Registrar, TeamRole};
 
 use crate::config::server::Server;
@@ -17,6 +18,7 @@ pub fn configure() -> ApplicationBuilder {
         .with_schema(laravel::db::schema!("database/schema"))
         .with_providers(|providers| {
             providers.add(spatie_permission::service_provider::<User, TeamRole>());
+            providers.add(honeypot_provider());
         })
         .with_config(|config, env| {
             let mut permissions = PermissionConfig::from_env(env);

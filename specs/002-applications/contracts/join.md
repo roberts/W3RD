@@ -14,7 +14,7 @@ Finish, in one transaction:
 | --- | --- |
 | `member`, no user for this X account | Create the user. Contact email is the application email. Store a password hash no route accepts. Call `finish_member_join`. Mark the application `joined`, set `consumed_at`, and this team becomes the working team. |
 | `founding`, no user | Create the user the same way. Call `finish_founding_join`. Mark `joined`. The new team is the working team. |
-| Existing user, `member`, not already owner or member of that team | Keep the contact email and the current working team. Call `finish_member_join`. Mark `joined`. |
+| Existing user, `member`, with no role or with intern on that team | Keep the contact email and the current working team. Call `finish_member_join`. An intern becomes a member. The page says the member role was added. Mark `joined`. They hold one role on that team. |
 | Existing user already owner or member | Do not call a second assignment. Tell them they already belong. Mark `joined` and set `consumed_at`. |
 | Existing founded team for this person and source tenant | Do not call a second create. Tell them no second team was created. Mark `joined` and set `consumed_at`. |
 

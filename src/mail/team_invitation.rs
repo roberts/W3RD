@@ -6,4 +6,5 @@ use laravel::mail::Mailable;
 pub struct TeamInvitation {
     pub team_name: String,
     pub inviter_name: String,
+    pub join_url: String,
 }

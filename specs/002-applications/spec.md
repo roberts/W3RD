@@ -6,7 +6,7 @@
 
 **Amended**: 2026-12-14
 
-**Status**: Draft
+**Status**: Accepted
 
 **Input**: User description: "Application flow for niche sites, approval by the team owner, then registration with X on a page for that team and tenant. Password sign-in and public registration stay off. Messaging, project management, and gigs come after this MVP. A person may apply to other teams and belong to more than one gamification-based project-management group."
 

@@ -2,7 +2,7 @@
 
 Validation guide for [plan.md](plan.md). Table shapes are in [data-model.md](data-model.md). HTTP results are in [contracts/](contracts/).
 
-Spec 002 is Draft. Run these checks after the owner accepts the spec and the tasks are implemented. Spec 001's team, tenant, role, and X sign-in tasks are a prerequisite.
+Spec 002 is Accepted. These checks match the implemented tasks. Spec 001's team, tenant, role, and X sign-in tasks are a prerequisite.
 
 ## Prerequisites
 

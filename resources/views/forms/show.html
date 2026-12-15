@@ -1,0 +1,66 @@
+{% if show_form %}
+    {% if fresh %}
+        <p class="form-notice">Request a fresh form.</p>
+    {% endif %}
+    <p class="page-address">{{ domain }}/{{ specialty }}</p>
+    <p class="specialty">{{ specialty }}</p>
+    <form method="post" action="/forms/{{ domain }}/{{ specialty }}" class="form" hx-post="/forms/{{ domain }}/{{ specialty }}" hx-target="closest .form" hx-swap="outerHTML">
+        <input type="hidden" name="step" value="{{ step }}">
+        <input type="hidden" name="proof" value="{{ proof }}">
+        {{ honeypot_fields() }}
+        <p class="posted" data-field="applicant_name">{{ applicant_name }}</p>
+        <p class="posted" data-field="email">{{ email }}</p>
+        <p class="posted" data-field="objective">{{ objective }}</p>
+        <p class="posted" data-field="timeline">{{ timeline }}</p>
+        <p class="posted" data-field="stage">{{ stage }}</p>
+        <p class="posted" data-field="budget">{{ budget }}</p>
+        <p class="posted" data-field="brief">{{ brief }}</p>
+        {% if step == 1 %}
+            <label class="field" data-field="applicant_name">
+                Name
+                <input name="applicant_name" value="{{ old('applicant_name', applicant_name) }}">
+                {% if error("applicant_name") %}<span class="field-error">{{ error("applicant_name") }}</span>{% endif %}
+            </label>
+            <label class="field" data-field="email">
+                Email
+                <input name="email" value="{{ old('email', email) }}">
+                {% if error("email") %}<span class="field-error">{{ error("email") }}</span>{% endif %}
+            </label>
+            <fieldset class="field" data-field="objective">
+                <legend>{{ specialty }}</legend>
+                {% for choice in objectives %}
+                    <label>
+                        <input type="radio" name="objective" value="{{ choice }}" {% if choice == objective %}checked{% endif %}>
+                        {{ choice }}
+                    </label>
+                {% endfor %}
+                {% if error("objective") %}<span class="field-error">{{ error("objective") }}</span>{% endif %}
+            </fieldset>
+        {% else %}
+            <input type="hidden" name="email" value="{{ email }}">
+            <input type="hidden" name="applicant_name" value="{{ applicant_name }}">
+            <input type="hidden" name="objective" value="{{ objective }}">
+            {% for question in questions %}
+                <label class="field" data-field="{{ question.key }}">
+                    {{ question.label }}
+                    <select name="{{ question.key }}">
+                        {% for choice in question.choices %}
+                            <option value="{{ choice }}" {% if (question.key == "timeline" and choice == timeline) or (question.key == "stage" and choice == stage) or (question.key == "budget" and choice == budget) %}selected{% endif %}>{{ choice }}</option>
+                        {% endfor %}
+                    </select>
+                    {% if error(question.key) %}<span class="field-error">{{ error(question.key) }}</span>{% endif %}
+                </label>
+            {% endfor %}
+            <label class="field" data-field="brief">
+                Brief
+                <textarea name="brief">{{ old('brief', brief) }}</textarea>
+                {% if error("brief") %}<span class="field-error">{{ error("brief") }}</span>{% endif %}
+            </label>
+        {% endif %}
+        {% if error("campaign") %}<span class="field-error" data-field="campaign">{{ error("campaign") }}</span>{% endif %}
+        {% if error("step") %}<span class="field-error" data-field="step">{{ error("step") }}</span>{% endif %}
+        <button type="submit">Continue</button>
+    </form>
+{% else %}
+    <p class="form-notice">{{ notice }}</p>
+{% endif %}

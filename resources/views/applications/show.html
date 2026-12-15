@@ -1,0 +1,52 @@
+{% extends "layouts.app" %}
+
+{% block title %}{{ application.applicant_name }} · W3RD.io{% endblock %}
+
+{% block content %}
+    <main class="mx-auto w-full max-w-xl px-6 py-12">
+        <p class="font-mono text-2xs text-phosphor">{{ application.form }} · {{ application.status }}</p>
+        <h1 class="mt-3 text-3xl font-medium tracking-tight">{{ application.applicant_name }}</h1>
+        <p class="mt-4 text-mist">{{ application.email }}</p>
+        <p class="mt-2 font-mono text-sm text-mist">{{ application.tenant.name }} · {{ application.specialty }} · {{ application.objective }}</p>
+        {% if application.x_username %}
+            <p class="mt-2 font-mono text-sm">{{ application.x_username }}</p>
+        {% endif %}
+        {% if application.github_username %}
+            <p class="mt-2 font-mono text-sm">{{ application.github_username }}</p>
+        {% endif %}
+        {% if application.step_two_answers %}
+            <dl class="mt-8 flex flex-col gap-3">
+                {% for answer in application.step_two_answers %}
+                    <div>
+                        <dt class="font-mono text-2xs text-phosphor">{{ answer.label }}</dt>
+                        <dd>{{ answer.value }}</dd>
+                    </div>
+                {% endfor %}
+            </dl>
+        {% endif %}
+        {% if application.brief %}
+            <p class="mt-6">{{ application.brief }}</p>
+        {% endif %}
+        {% if application.decided_by %}
+            <p class="mt-6 font-mono text-2xs text-mist">{{ application.decided_by.name }}</p>
+        {% endif %}
+        {% if can_decide and application.status == "submitted" %}
+            <div class="mt-8 flex gap-4">
+                <form method="post" action="/application-approvals/{{ application.id }}">
+                    {{ csrf_field() }}
+                    <button type="submit" class="border border-phosphor/40 px-4 py-2 font-mono text-sm text-phosphor">Approve</button>
+                </form>
+                <form method="post" action="/application-declines/{{ application.id }}">
+                    {{ csrf_field() }}
+                    <button type="submit" class="border border-phosphor/40 px-4 py-2 font-mono text-sm text-mist">Decline</button>
+                </form>
+            </div>
+        {% endif %}
+        {% if can_decide and application.status == "approved" %}
+            <form method="post" action="/application-join-offers/{{ application.id }}" class="mt-8">
+                {{ csrf_field() }}
+                <button type="submit" class="border border-phosphor/40 px-4 py-2 font-mono text-sm text-phosphor">Send the join message again</button>
+            </form>
+        {% endif %}
+    </main>
+{% endblock %}

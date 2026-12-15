@@ -5,7 +5,7 @@
 {% block content %}
     <main class="mx-auto w-full max-w-xl px-6 py-12">
         <h1 class="text-3xl font-medium tracking-tight">Edit tenant</h1>
-        <p class="mt-3 text-mist">The owner sets the type, the one bare domain, and the form choices. This form does not add a tenant.</p>
+        <p class="mt-3 text-mist">The owner sets the type, the one bare domain, the GitHub repository, and the form choices. This form does not add a tenant.</p>
         <form method="post" action="/tenants/{{ tenant.id }}" class="mt-8 flex flex-col gap-5">
             {{ csrf_field() }}
             <input type="hidden" name="_method" value="PATCH">
@@ -32,13 +32,18 @@
                 {% if error("domain") %}<span class="font-mono text-2xs text-phosphor">{{ error("domain") }}</span>{% endif %}
             </label>
             <label class="flex flex-col gap-1 text-sm">
+                GitHub repository
+                <input name="github_repo" value="{{ old('github_repo', tenant.github_repo) }}" placeholder="drewroberts/website" class="border border-phosphor/30 bg-void px-3 py-2">
+                {% if error("github_repo") %}<span class="font-mono text-2xs text-phosphor">{{ error("github_repo") }}</span>{% endif %}
+            </label>
+            <label class="flex flex-col gap-1 text-sm">
                 Step one choices
-                <textarea name="step_one_choices" class="border border-phosphor/30 bg-void px-3 py-2 font-mono text-sm">{{ old('step_one_choices', '') }}</textarea>
+                <textarea name="step_one_choices" class="border border-phosphor/30 bg-void px-3 py-2 font-mono text-sm">{{ old('step_one_choices', step_one_document) }}</textarea>
                 {% if error("step_one_choices") %}<span class="font-mono text-2xs text-phosphor">{{ error("step_one_choices") }}</span>{% endif %}
             </label>
             <label class="flex flex-col gap-1 text-sm">
                 Step two choices
-                <textarea name="step_two_choices" class="border border-phosphor/30 bg-void px-3 py-2 font-mono text-sm">{{ old('step_two_choices', '') }}</textarea>
+                <textarea name="step_two_choices" class="border border-phosphor/30 bg-void px-3 py-2 font-mono text-sm">{{ old('step_two_choices', step_two_document) }}</textarea>
                 {% if error("step_two_choices") %}<span class="font-mono text-2xs text-phosphor">{{ error("step_two_choices") }}</span>{% endif %}
             </label>
             <button type="submit" class="w-fit border border-phosphor/40 px-4 py-2 font-mono text-sm text-phosphor">Save tenant</button>

@@ -2,8 +2,12 @@
 mod support;
 
 use app::actions::tenancy::{self, Memory, NewTenant};
-use app::models::{InvitationRole, Team, TeamRoleName, TeamType, Tenant, User};
+use app::models::{
+    Application as NicheApplication, ApplicationForm, ApplicationStatus, InvitationRole, Team, TeamRoleName, TeamType,
+    Tenant, User,
+};
 use app::support::tenancy::TenantType;
+use laravel::model::create;
 use laravel::testing::prelude::*;
 
 use support::{session, team_for, user, work_in};
@@ -189,6 +193,7 @@ async fn another_team_cannot_see_a_tenant_name(app: Application) -> laravel::Res
             slug: "secret-brand".to_owned(),
             tenant_type: TenantType::Member,
             domain: None,
+            github_repo: None,
             step_one_choices: None,
             step_two_choices: None,
         },
@@ -219,6 +224,7 @@ async fn member_and_founding_joins_follow_the_tenant_type(app: Application) -> l
             slug: "member-brand".to_owned(),
             tenant_type: TenantType::Member,
             domain: Some("member.example".to_owned()),
+            github_repo: None,
             step_one_choices: None,
             step_two_choices: None,
         },
@@ -232,6 +238,7 @@ async fn member_and_founding_joins_follow_the_tenant_type(app: Application) -> l
             slug: "founding-brand".to_owned(),
             tenant_type: TenantType::Founding,
             domain: Some("founding.example".to_owned()),
+            github_repo: None,
             step_one_choices: None,
             step_two_choices: None,
         },
@@ -239,18 +246,35 @@ async fn member_and_founding_joins_follow_the_tenant_type(app: Application) -> l
     .await?;
 
     let applicant = user().await?;
-    assert!(tenancy::finish_member_join(&applicant, &member_tenant, &Memory::new(None)).await?);
+    assert!(
+        tenancy::finish_member_join(
+            &applicant,
+            &member_tenant,
+            member_tenant.tenant_type,
+            &Memory::new(None)
+        )
+        .await?
+    );
     assert_eq!(
         tenancy::live_role(&applicant, team.id).await?,
         Some(TeamRoleName::Member)
     );
-    assert!(!tenancy::finish_member_join(&applicant, &founding_tenant, &Memory::new(None)).await?);
+    assert!(
+        !tenancy::finish_member_join(
+            &applicant,
+            &founding_tenant,
+            founding_tenant.tenant_type,
+            &Memory::new(None)
+        )
+        .await?
+    );
 
     let founder = user().await?;
     let home = team_for(&founder, "Already Home", "already-home").await?;
     let founded = tenancy::finish_founding_join(
         &founder,
         &founding_tenant,
+        founding_tenant.tenant_type,
         "Founded Wind".to_owned(),
         "founded-wind".to_owned(),
         &Memory::new(Some(home.id)),
@@ -271,6 +295,7 @@ async fn member_and_founding_joins_follow_the_tenant_type(app: Application) -> l
     let again = tenancy::finish_founding_join(
         &founder,
         &founding_tenant,
+        founding_tenant.tenant_type,
         "Another Wind".to_owned(),
         "another-wind".to_owned(),
         &Memory::new(Some(home.id)),
@@ -299,6 +324,204 @@ async fn member_and_founding_joins_follow_the_tenant_type(app: Application) -> l
         .assert_ok()
         .assert_dont_see("Member Brand")
         .assert_see("Founding Brand");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_owner_stores_choice_documents_and_other_people_cannot(app: Application) -> laravel::Result<()> {
+    let operator = operator().await?;
+    let owner = user().await?;
+    let team = team_for(&owner, "North Wind", "north-wind").await?;
+    let member = person(&owner, &team, InvitationRole::Member).await?;
+    let intern = person(&owner, &team, InvitationRole::Intern).await?;
+    work_in(0);
+    laravel::context::add("on_crm", true);
+    let tenant = tenancy::approve_tenant(
+        &operator,
+        NewTenant {
+            team_id: team.id,
+            name: "Quiet Brand".to_owned(),
+            slug: "quiet-brand".to_owned(),
+            tenant_type: TenantType::Member,
+            domain: Some("quiet.example".to_owned()),
+            github_repo: None,
+            step_one_choices: None,
+            step_two_choices: None,
+        },
+    )
+    .await?;
+    let application = create!(NicheApplication {
+        team_id: team.id,
+        tenant_id: tenant.id,
+        email: "ada@x.test".to_owned(),
+        applicant_name: "Ada".to_owned(),
+        specialty: "design".to_owned(),
+        objective: "site".to_owned(),
+        form: ApplicationForm::Niche,
+        status: ApplicationStatus::Started,
+    })
+    .await?;
+
+    let step_one = r#"[{"specialty":"design","objectives":["site","brand"]}]"#;
+    let step_two = r#"[{"key":"timeline","label":"Timeline","choices":["soon","later"]},{"key":"stage","label":"Stage","choices":["idea"]},{"key":"budget","label":"Budget","choices":["small"]}]"#;
+    app.patch(format!("/tenants/{}", tenant.id))
+        .acting_as(&owner)
+        .with_session(session(team.id))
+        .form(fields(&[
+            ("name", "Quiet Brand"),
+            ("slug", "quiet-brand"),
+            ("tenant_type", "member"),
+            ("domain", "drewroberts.com"),
+            ("github_repo", "https://github.com/drewroberts/website"),
+            ("step_one_choices", step_one),
+            ("step_two_choices", step_two),
+        ]))
+        .await
+        .assert_redirect();
+    let stored = Tenant::query().find(tenant.id).await?.unwrap();
+    assert_eq!(stored.domain.as_deref(), Some("drewroberts.com"));
+    assert_eq!(stored.github_repo.as_deref(), Some("drewroberts/website"));
+    assert_eq!(
+        stored
+            .step_one_choices
+            .as_ref()
+            .and_then(|value| value.as_array())
+            .map(Vec::len),
+        Some(1)
+    );
+    assert_eq!(
+        stored
+            .step_two_choices
+            .as_ref()
+            .and_then(|value| value.as_array())
+            .map(Vec::len),
+        Some(3)
+    );
+
+    app.patch(format!("/tenants/{}", tenant.id))
+        .acting_as(&owner)
+        .with_session(session(team.id))
+        .form(fields(&[
+            ("name", "Quiet Brand"),
+            ("slug", "quiet-brand"),
+            ("tenant_type", "member"),
+            ("domain", "drewroberts.com"),
+            ("step_one_choices", step_one),
+            (
+                "step_two_choices",
+                r#"[{"key":"audience","label":"Audience","choices":["one"]}]"#,
+            ),
+        ]))
+        .await
+        .assert_invalid(&["step_two_choices"]);
+    let unchanged = Tenant::query().find(tenant.id).await?.unwrap();
+    assert_eq!(unchanged.step_one_choices, stored.step_one_choices);
+    assert_eq!(unchanged.step_two_choices, stored.step_two_choices);
+    assert_eq!(unchanged.domain.as_deref(), Some("drewroberts.com"));
+
+    for person in [&member, &intern, &operator] {
+        let working = if person.id == operator.id {
+            Team::query()
+                .filter(Team::is_primary.eq(true))
+                .first()
+                .await?
+                .unwrap()
+                .id
+        } else {
+            team.id
+        };
+        app.patch(format!("/tenants/{}", tenant.id))
+            .acting_as(person)
+            .with_session(session(working))
+            .form(fields(&[
+                ("name", "Taken Over"),
+                ("slug", "taken-over"),
+                ("tenant_type", "founding"),
+                ("domain", "taken.example"),
+                ("step_one_choices", r#"[{"specialty":"other","objectives":["no"]}]"#),
+                ("step_two_choices", step_two),
+            ]))
+            .await
+            .assert_not_found();
+    }
+    let guarded = Tenant::query().find(tenant.id).await?.unwrap();
+    assert_eq!(guarded.domain.as_deref(), Some("drewroberts.com"));
+    assert_eq!(guarded.name, "Quiet Brand");
+    assert_eq!(guarded.step_one_choices, stored.step_one_choices);
+
+    let other = tenancy::approve_tenant(
+        &operator,
+        NewTenant {
+            team_id: team.id,
+            name: "Other Brand".to_owned(),
+            slug: "other-brand".to_owned(),
+            tenant_type: TenantType::Member,
+            domain: Some("other.example".to_owned()),
+            github_repo: None,
+            step_one_choices: None,
+            step_two_choices: None,
+        },
+    )
+    .await?;
+    app.patch(format!("/tenants/{}", other.id))
+        .acting_as(&owner)
+        .with_session(session(team.id))
+        .form(fields(&[
+            ("name", "Other Brand"),
+            ("slug", "other-brand"),
+            ("tenant_type", "member"),
+            ("domain", "drewroberts.com"),
+        ]))
+        .await
+        .assert_invalid(&["domain"]);
+    assert_eq!(
+        Tenant::query().find(other.id).await?.unwrap().domain.as_deref(),
+        Some("other.example")
+    );
+
+    app.patch(format!("/tenants/{}", tenant.id))
+        .acting_as(&owner)
+        .with_session(session(team.id))
+        .form(fields(&[
+            ("name", "Quiet Brand"),
+            ("slug", "quiet-brand"),
+            ("tenant_type", "member"),
+            ("domain", ""),
+            ("github_repo", "drewroberts/website"),
+            ("step_one_choices", step_one),
+            ("step_two_choices", step_two),
+        ]))
+        .await
+        .assert_redirect();
+    assert!(Tenant::query().find(tenant.id).await?.unwrap().domain.is_none());
+
+    app.patch(format!("/tenants/{}", tenant.id))
+        .acting_as(&owner)
+        .with_session(session(team.id))
+        .form(fields(&[
+            ("name", "Quiet Brand"),
+            ("slug", "quiet-brand"),
+            ("tenant_type", "member"),
+            ("domain", "next.example"),
+            ("github_repo", "drewroberts/website"),
+            ("step_one_choices", step_one),
+            ("step_two_choices", step_two),
+        ]))
+        .await
+        .assert_redirect();
+    assert_eq!(
+        NicheApplication::query().find(application.id).await?.unwrap().tenant_id,
+        tenant.id
+    );
+    assert_eq!(
+        Tenant::query().find(tenant.id).await?.unwrap().domain.as_deref(),
+        Some("next.example")
+    );
+    assert_eq!(
+        Tenant::query().find(tenant.id).await?.unwrap().github_repo.as_deref(),
+        Some("drewroberts/website")
+    );
 
     Ok(())
 }

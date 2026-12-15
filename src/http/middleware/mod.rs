@@ -1,4 +1,6 @@
 pub mod authorize_operator;
+pub mod form_origin;
+pub mod form_spam;
 pub mod resolve_team;
 
 use laravel::http::{Next, middleware};

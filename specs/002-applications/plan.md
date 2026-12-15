@@ -12,7 +12,7 @@ Niche sites in other repositories ask W3RD for an application form for one speci
 
 [spec.md](spec.md) is the behavior. Spec 001's specification and [tasks.md](../001-single-db-tenancy/tasks.md) are the predecessor for teams, tenants, roles, close, unavailable, and the two join functions. Spec 001's plan, research, contracts, and quickstart still describe the earlier host-selected tenancy. Spec 001's data model matches the current teams and tenants. This plan does not follow the older documents.
 
-Spec 002 is Draft. Constitution principle I allows this plan and forbids the application code until the owner accepts the spec.
+Spec 002 is Accepted. The owner accepted the spec and asked for the application code in this plan.
 
 ## Technical Context
 

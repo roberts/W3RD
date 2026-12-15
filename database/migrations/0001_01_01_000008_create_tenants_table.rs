@@ -12,6 +12,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.string("slug");
             table.string("tenant_type").default("member");
             table.string("domain").nullable().unique();
+            table.string("github_repo").nullable();
             table.json("step_one_choices").nullable();
             table.json("step_two_choices").nullable();
             table.soft_deletes();

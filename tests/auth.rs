@@ -5,6 +5,7 @@ use app::actions::tenancy;
 use app::models::InvitationRole;
 use app::models::User;
 use laravel::auth::social;
+use laravel::model::update;
 use laravel::testing::prelude::*;
 
 use support::{team_for, user, work_in};
@@ -57,6 +58,74 @@ async fn the_login_screen_offers_x_and_not_a_password(app: Application) -> larav
         .assert_ok()
         .assert_see("Continue with X")
         .assert_dont_see_html("type=\"password\"");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_operator_links_once_through_x_and_a_password_is_not_a_sign_in(app: Application) -> laravel::Result<()> {
+    tenancy::ensure_setup().await?;
+    let mut operator = User::query()
+        .filter(User::email.eq("drew@drewroberts.com"))
+        .first()
+        .await?
+        .unwrap();
+    update!(operator {
+        provider: None::<String>,
+        provider_id: None::<String>,
+    })
+    .await?;
+
+    let social = social::fake().with(
+        "x",
+        social::User::fake("x-drew")
+            .name("Drew Roberts")
+            .verified_email("drew@drewroberts.com"),
+    );
+    app.get("/auth/x/callback").await.assert_redirect();
+    drop(social);
+
+    let linked = User::query()
+        .filter(User::email.eq("drew@drewroberts.com"))
+        .first()
+        .await?
+        .unwrap();
+    assert_eq!(linked.provider.as_deref(), Some("x"));
+    assert_eq!(linked.provider_id.as_deref(), Some("x-drew"));
+    assert_eq!(User::query().count().await?, 1);
+
+    let social = social::fake().with(
+        "x",
+        social::User::fake("x-drew")
+            .name("A later handle")
+            .verified_email("other@example.com"),
+    );
+    app.get("/auth/x/callback").await.assert_redirect();
+    drop(social);
+    let same = User::query()
+        .filter(User::email.eq("drew@drewroberts.com"))
+        .first()
+        .await?
+        .unwrap();
+    assert_eq!(same.id, linked.id);
+    assert_eq!(same.provider_id.as_deref(), Some("x-drew"));
+    assert_eq!(User::query().count().await?, 1);
+
+    let social = social::fake().with(
+        "x",
+        social::User::fake("x-other")
+            .name("Drew Roberts")
+            .verified_email("drew@drewroberts.com"),
+    );
+    app.get("/auth/x/callback").await.assert_redirect_to("/login");
+    drop(social);
+    assert_eq!(User::query().count().await?, 1);
+
+    app.get("/register").await.assert_not_found();
+    app.post("/login")
+        .form([("email", "drew@drewroberts.com"), ("password", "secret")])
+        .await
+        .assert_status(405);
 
     Ok(())
 }

@@ -18,3 +18,7 @@
 # Local environment
 .env
 /.cargo/config.local.toml
+
+# Editor and logs
+.idea/
+*.log

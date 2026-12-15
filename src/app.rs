@@ -20,6 +20,14 @@ pub fn configure() -> ApplicationBuilder {
             providers.add(spatie_permission::service_provider::<User, TeamRole>());
             providers.add(honeypot_provider());
         })
+        .with_views(|views, config| {
+            let honeypot = spatie_honeypot::Honeypot::new(
+                laravel::crypt::Encrypter::from_config(&config.app).expect("APP_KEY is required for the public form"),
+            )
+            .configure(config.section::<spatie_honeypot::Config>().clone())
+            .expect("honeypot configuration is invalid");
+            views.minijinja(move |environment| honeypot.register(environment));
+        })
         .with_config(|config, env| {
             let mut permissions = PermissionConfig::from_env(env);
             permissions.teams = true;

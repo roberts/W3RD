@@ -1,0 +1,28 @@
+<article id="application-{{ application.id }}" class="border border-phosphor/20 px-4 py-3">
+    <p class="font-mono text-2xs text-phosphor">{{ application.tenant.name }} · {{ application.status }}</p>
+    <h2 class="mt-1 text-lg">{{ application.applicant_name }}</h2>
+    <p class="text-sm text-mist">{{ application.email }}</p>
+    {% if application.decided_by %}
+        <p class="font-mono text-2xs text-mist">{{ application.decided_by.name }}</p>
+    {% endif %}
+    {% if application.decided_at %}
+        <p class="font-mono text-2xs text-mist">{{ application.decided_at }}</p>
+    {% endif %}
+    <a href="/applications/{{ application.id }}" class="font-mono text-2xs text-phosphor">Open</a>
+    {% if can_decide and application.status == "submitted" %}
+        <form method="post" action="/application-approvals/{{ application.id }}" hx-post="/application-approvals/{{ application.id }}" hx-target="#application-{{ application.id }}" hx-swap="outerHTML" class="mt-3 inline">
+            {{ csrf_field() }}
+            <button type="submit" class="font-mono text-2xs text-phosphor">Approve</button>
+        </form>
+        <form method="post" action="/application-declines/{{ application.id }}" hx-post="/application-declines/{{ application.id }}" hx-target="#application-{{ application.id }}" hx-swap="outerHTML" class="mt-3 inline">
+            {{ csrf_field() }}
+            <button type="submit" class="font-mono text-2xs text-mist">Decline</button>
+        </form>
+    {% endif %}
+    {% if can_decide and application.status == "approved" %}
+        <form method="post" action="/application-join-offers/{{ application.id }}" hx-post="/application-join-offers/{{ application.id }}" hx-target="#application-{{ application.id }}" hx-swap="outerHTML" class="mt-3">
+            {{ csrf_field() }}
+            <button type="submit" class="font-mono text-2xs text-phosphor">Send the join message again</button>
+        </form>
+    {% endif %}
+</article>

@@ -8,7 +8,7 @@ use spatie_permission::{Permission, Registrar, TeamRole};
 
 use crate::config::tenancy::Tenancy;
 use crate::mail::team_invitation::TeamInvitation;
-use crate::models::{Invitation, InvitationRole, Team, TeamRecord, TeamRoleName, TeamType, Tenant, User};
+use crate::models::{Invitation, InvitationRole, JoinOffer, Team, TeamRecord, TeamRoleName, TeamType, Tenant, User};
 use crate::support::tenancy::{TenantType, bare_domain, guard_name, permission_names, permissions_for};
 
 const MODEL_TYPE: &str = "user";
@@ -87,6 +87,7 @@ pub struct NewTenant {
     pub slug: String,
     pub tenant_type: TenantType,
     pub domain: Option<String>,
+    pub github_repo: Option<String>,
     pub step_one_choices: Option<serde_json::Value>,
     pub step_two_choices: Option<serde_json::Value>,
 }
@@ -214,21 +215,30 @@ pub async fn invite(user: &User, team: &Team, email: String, role: InvitationRol
             return Err(field_error("email", "That email already has a pending invitation."));
         }
 
-        create!(Invitation {
+        let invitation = create!(Invitation {
             team_id: team.id,
             email,
             role_name: role,
             invited_by: model_id(user)?,
             expires_at: laravel::now().plus(7.days()),
         })
-        .await
+        .await?;
+        let offer = create!(JoinOffer {
+            invitation_id: Some(invitation.id),
+            expires_at: invitation.expires_at,
+        })
+        .await?;
+        let join_url = crate::actions::applications::join_url(&offer)?;
+        Ok((invitation, join_url))
     })
     .await?;
 
+    let (invitation, join_url) = invitation;
     mail::to(&invitation.email)
         .queue(TeamInvitation {
             team_name: team.name.clone(),
             inviter_name: user.name.clone(),
+            join_url,
         })
         .await?;
 
@@ -437,7 +447,9 @@ pub async fn approve_tenant(user: &User, input: NewTenant) -> laravel::Result<Te
     require_text("name", &name, "Enter a display name.")?;
     require_text("slug", &slug, "Enter a short name.")?;
     let domain = normalize_domain(input.domain.as_deref().unwrap_or(""))?;
+    let github_repo = normalize_github_repo(input.github_repo.as_deref().unwrap_or(""))?;
     ensure_domain_free(domain.as_deref(), None).await?;
+    crate::actions::applications::validate_choice_documents(&input.step_one_choices, &input.step_two_choices)?;
 
     if Tenant::query()
         .filter(Tenant::team_id.eq(team.id) & Tenant::slug.eq(&slug))
@@ -453,6 +465,7 @@ pub async fn approve_tenant(user: &User, input: NewTenant) -> laravel::Result<Te
         slug,
         tenant_type: input.tenant_type,
         domain,
+        github_repo,
         step_one_choices: input.step_one_choices,
         step_two_choices: input.step_two_choices,
     })
@@ -469,7 +482,9 @@ pub async fn update_tenant(user: &User, mut tenant: Tenant, input: NewTenant) ->
     require_text("name", &name, "Enter a display name.")?;
     require_text("slug", &slug, "Enter a short name.")?;
     let domain = normalize_domain(input.domain.as_deref().unwrap_or(""))?;
+    let github_repo = normalize_github_repo(input.github_repo.as_deref().unwrap_or(""))?;
     ensure_domain_free(domain.as_deref(), Some(tenant.id)).await?;
+    crate::actions::applications::validate_choice_documents(&input.step_one_choices, &input.step_two_choices)?;
 
     if slug != tenant.slug
         && Tenant::query()
@@ -485,6 +500,7 @@ pub async fn update_tenant(user: &User, mut tenant: Tenant, input: NewTenant) ->
         slug: slug,
         tenant_type: input.tenant_type,
         domain: domain,
+        github_repo: github_repo,
         step_one_choices: input.step_one_choices,
         step_two_choices: input.step_two_choices,
     })
@@ -506,8 +522,13 @@ pub async fn close_tenant(user: &User, mut tenant: Tenant) -> laravel::Result<Te
     Ok(tenant)
 }
 
-pub async fn finish_member_join(user: &User, tenant: &Tenant, memory: &impl TeamMemory) -> laravel::Result<bool> {
-    if tenant.tenant_type != TenantType::Member || !tenant.is_open() {
+pub async fn finish_member_join(
+    user: &User,
+    tenant: &Tenant,
+    tenant_type: TenantType,
+    memory: &impl TeamMemory,
+) -> laravel::Result<bool> {
+    if tenant_type != TenantType::Member || !tenant.is_open() {
         return Ok(false);
     }
 
@@ -531,11 +552,12 @@ pub async fn finish_member_join(user: &User, tenant: &Tenant, memory: &impl Team
 pub async fn finish_founding_join(
     user: &User,
     tenant: &Tenant,
+    tenant_type: TenantType,
     name: String,
     slug: String,
     memory: &impl TeamMemory,
 ) -> laravel::Result<Option<Team>> {
-    if tenant.tenant_type != TenantType::Founding || !tenant.is_open() {
+    if tenant_type != TenantType::Founding || !tenant.is_open() {
         return Ok(None);
     }
 
@@ -622,6 +644,41 @@ pub async fn resume_team(user: &User, mut team: Team) -> laravel::Result<Team> {
     .await?;
 
     Ok(team)
+}
+
+pub async fn link_operator(
+    provider: &str,
+    provider_id: &str,
+    verified_email: Option<&str>,
+    nickname: Option<&str>,
+) -> laravel::Result<Option<User>> {
+    let config = laravel::config();
+    let tenancy = config.section::<Tenancy>();
+    let handle = nickname.unwrap_or("").trim().trim_start_matches('@');
+    let email_matches = verified_email.is_some_and(|email| email.eq_ignore_ascii_case(&tenancy.operator_email));
+    if !email_matches && !handle.eq_ignore_ascii_case("drewroberts") {
+        return Ok(None);
+    }
+
+    let Some(mut operator) = User::query()
+        .filter(User::email.eq(tenancy.operator_email.to_ascii_lowercase()))
+        .first()
+        .await?
+    else {
+        return Ok(None);
+    };
+    if operator.provider_id.is_none() {
+        update!(operator {
+            provider: Some(provider.to_owned()),
+            provider_id: Some(provider_id.to_owned()),
+        })
+        .await?;
+        return Ok(Some(operator));
+    }
+    if operator.provider.as_deref() == Some(provider) && operator.provider_id.as_deref() == Some(provider_id) {
+        return Ok(Some(operator));
+    }
+    Ok(None)
 }
 
 pub async fn user_for_provider(provider: &str, provider_id: &str) -> laravel::Result<Option<User>> {
@@ -966,6 +1023,10 @@ async fn ensure_domain_free(domain: Option<&str>, except: Option<i64>) -> larave
 
 fn normalize_domain(value: &str) -> laravel::Result<Option<String>> {
     bare_domain(value).map_err(field_error_msg("domain"))
+}
+
+fn normalize_github_repo(value: &str) -> laravel::Result<Option<String>> {
+    crate::support::tenancy::github_repo(value).map_err(field_error_msg("github_repo"))
 }
 
 fn current_working_id() -> Option<i64> {

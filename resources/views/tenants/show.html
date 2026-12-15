@@ -7,6 +7,9 @@
         <p class="font-mono text-2xs text-phosphor">{{ tenant.slug }} · {{ tenant.tenant_type }}</p>
         <h1 class="mt-3 text-3xl font-medium tracking-tight">{{ tenant.name }}</h1>
         <p class="mt-4 font-mono text-sm text-mist">{{ tenant.domain or "Domain not set" }}</p>
+        {% if tenant.github_repo %}
+            <p class="mt-2 font-mono text-sm text-mist">{{ tenant.github_repo }}</p>
+        {% endif %}
         {% if role_name == "owner" %}
             <div class="mt-8 flex gap-4 font-mono text-2xs">
                 <a href="/tenants/{{ tenant.id }}/edit" class="text-phosphor">Edit tenant</a>

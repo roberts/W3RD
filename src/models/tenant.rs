@@ -15,6 +15,7 @@ pub struct Tenant {
     pub slug: String,
     pub tenant_type: TenantType,
     pub domain: Option<String>,
+    pub github_repo: Option<String>,
     pub step_one_choices: Option<Value>,
     pub step_two_choices: Option<Value>,
     pub deleted_at: Option<Timestamp>,

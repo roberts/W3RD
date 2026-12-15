@@ -1,11 +1,11 @@
 use laravel::auth::{Access, policy};
 use laravel::db::Builder;
-use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{TeamRoleName, User};
+use crate::models::{JoinOffer, TeamRoleName, User};
 use crate::support::tenancy::{current_team_id, scope_is_off};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -43,6 +43,8 @@ pub struct Invitation {
     pub deleted_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    #[has_many]
+    pub join_offers: HasMany<JoinOffer>,
 }
 
 impl Invitation {

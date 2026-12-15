@@ -55,6 +55,34 @@ pub fn bare_domain(value: &str) -> Result<Option<String>, &'static str> {
     Ok(Some(domain))
 }
 
+/// A GitHub repository as `owner/name`. A pasted GitHub URL is stored as that slug.
+pub fn github_repo(value: &str) -> Result<Option<String>, &'static str> {
+    let value = value.trim().trim_end_matches('/').to_ascii_lowercase();
+    if value.is_empty() {
+        return Ok(None);
+    }
+
+    let value = value.strip_suffix(".git").unwrap_or(&value);
+    let value = value
+        .trim_start_matches("https://")
+        .trim_start_matches("http://")
+        .trim_start_matches("www.github.com/")
+        .trim_start_matches("github.com/");
+    let mut parts = value.split('/');
+    let owner = parts.next().unwrap_or("");
+    let name = parts.next().unwrap_or("");
+    if owner.is_empty()
+        || name.is_empty()
+        || parts.next().is_some()
+        || owner.contains([' ', '?', '#', ':'])
+        || name.contains([' ', '?', '#', ':'])
+    {
+        return Err("Enter a repository as owner/name, such as drewroberts/website.");
+    }
+
+    Ok(Some(format!("{owner}/{name}")))
+}
+
 pub fn permission_names() -> &'static [&'static str] {
     &[
         "team.view",

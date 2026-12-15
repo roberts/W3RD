@@ -61,6 +61,7 @@ A tenant belongs to exactly one team. Spec 001 FR-028 through FR-034. Many tenan
 | `slug` | `string` | no | Short name. Unique together with `team_id`. |
 | `tenant_type` | `string` | no | Model field `TenantType`. Default stored text `member`. The team owner sets it after the tenant exists. Approval copies it onto the application. A later project type is reserved and is not stored by this feature. |
 | `domain` | `string` unique | yes | One bare hostname, such as `drewroberts.com`. Lowercase. No scheme, no path, and no `www` prefix. Null until the team owner sets it. A unique index allows many nulls. This is not `teams.address`. |
+| `github_repo` | `string` | yes | The site codebase as `owner/name`, such as `drewroberts/website`. A pasted `https://github.com/drewroberts/website` is stored as that slug. Null until the owner sets it. |
 | `step_one_choices` | `json` | yes | Choices for step 1 of the public form. Spec 002 defines how they are used. |
 | `step_two_choices` | `json` | yes | Choices for step 2 of the public form. Spec 002 defines how they are used. |
 | `deleted_at` | `soft_deletes()` | yes | Set when the team owner closes the tenant. The row stays. There is no `suspended_at` on a tenant. |

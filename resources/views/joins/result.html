@@ -1,0 +1,29 @@
+{% extends "layouts.app" %}
+
+{% block title %}Join · W3RD.io{% endblock %}
+
+{% block content %}
+    <main class="mx-auto w-full max-w-xl px-6 py-12">
+        {% if sentence %}
+            <p class="text-mist">{{ sentence }}</p>
+        {% endif %}
+        {% if ready %}
+            <form method="post" action="/join-offer-completions" class="mt-8 flex flex-col gap-4">
+                {{ csrf_field() }}
+                {% if founding %}
+                    <label class="flex flex-col gap-1 text-sm">
+                        Display name
+                        <input name="name" value="{{ old('name', '') }}" class="border border-phosphor/30 bg-void px-3 py-2">
+                        {% if error("name") %}<span class="font-mono text-2xs text-phosphor">{{ error("name") }}</span>{% endif %}
+                    </label>
+                    <label class="flex flex-col gap-1 text-sm">
+                        Short name
+                        <input name="slug" value="{{ old('slug', '') }}" class="border border-phosphor/30 bg-void px-3 py-2">
+                        {% if error("slug") %}<span class="font-mono text-2xs text-phosphor">{{ error("slug") }}</span>{% endif %}
+                    </label>
+                {% endif %}
+                <button type="submit" class="w-fit border border-phosphor/40 px-4 py-2 font-mono text-sm text-phosphor">Finish joining</button>
+            </form>
+        {% endif %}
+    </main>
+{% endblock %}

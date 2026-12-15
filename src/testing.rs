@@ -29,6 +29,9 @@ pub fn configure() -> ApplicationBuilder {
             ("PERMISSION_GUARD", "web"),
             ("X_CLIENT_ID", "test-x-client"),
             ("X_CLIENT_SECRET", "test-x-secret"),
+            ("HONEYPOT_SECONDS", "1"),
+            ("HONEYPOT_MAX_SECONDS", "86400"),
+            ("HONEYPOT_RANDOMIZE", "false"),
         ])
         .refresh_database()
 }

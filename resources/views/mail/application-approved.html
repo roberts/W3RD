@@ -1,0 +1,6 @@
+{% extends "laravel::mail.message" %}
+
+{% block content %}
+    <p>Your application to {{ team_name }} for {{ tenant_name }} was approved.</p>
+    <p><a href="{{ join_url }}">Finish joining {{ team_name }}</a></p>
+{% endblock %}

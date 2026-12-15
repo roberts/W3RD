@@ -19,6 +19,8 @@ pub struct TenantChanges {
     tenant_type: TenantType,
     #[validate(max_length(255))]
     domain: Option<String>,
+    #[validate(max_length(255))]
+    github_repo: Option<String>,
     step_one_choices: Option<String>,
     step_two_choices: Option<String>,
 }
@@ -38,7 +40,13 @@ pub async fn show(user: Authenticated<User>, tenant: Tenant) -> laravel::Result<
 pub async fn edit(user: Authenticated<User>, tenant: Tenant) -> laravel::Result<View> {
     user.authorize(TenantPolicy::update, &tenant).await?;
 
-    Ok(view("tenants.edit", data! { tenant }))
+    let step_one_document = json_document(tenant.step_one_choices.as_ref());
+    let step_two_document = json_document(tenant.step_two_choices.as_ref());
+
+    Ok(view(
+        "tenants.edit",
+        data! { tenant, step_one_document, step_two_document },
+    ))
 }
 
 pub async fn update(
@@ -67,9 +75,16 @@ fn new_tenant(team_id: i64, input: TenantChanges) -> laravel::Result<NewTenant> 
         slug: input.slug,
         tenant_type: input.tenant_type,
         domain: input.domain,
+        github_repo: input.github_repo,
         step_one_choices: parse_choices("step_one_choices", input.step_one_choices)?,
         step_two_choices: parse_choices("step_two_choices", input.step_two_choices)?,
     })
+}
+
+fn json_document(value: Option<&Value>) -> String {
+    value
+        .and_then(|value| serde_json::to_string_pretty(value).ok())
+        .unwrap_or_default()
 }
 
 fn parse_choices(field: &str, value: Option<String>) -> laravel::Result<Option<Value>> {

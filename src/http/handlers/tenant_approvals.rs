@@ -52,6 +52,7 @@ pub async fn store(user: Authenticated<User>, Valid(input): Valid<Approval>) -> 
             slug: input.slug,
             tenant_type: input.tenant_type,
             domain: input.domain,
+            github_repo: None,
             step_one_choices: parse_choices("step_one_choices", input.step_one_choices)?,
             step_two_choices: parse_choices("step_two_choices", input.step_two_choices)?,
         },

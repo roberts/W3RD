@@ -1,11 +1,17 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
+use laravel::http::middleware::{PreventRequestForgery, ValidateSignature};
 use laravel::prelude::*;
+use laravel::session::StartSession;
 
 use crate::http::handlers::{
-    current_team, invitation_acceptances, invitations, login, membership_departures, memberships, social, team_records,
-    team_suspensions, teams, tenant_approvals, tenants, welcome,
+    application_approvals, application_declines, application_join_offers, applications, current_team, forms,
+    invitation_acceptances, invitations, join_offer_completions, join_offers, login, membership_departures,
+    memberships, social, team_records, team_suspensions, teams, tenant_approvals, tenants, welcome,
 };
 use crate::http::middleware::authorize_operator::authorize_operator;
+use crate::http::middleware::form_origin::form_origin;
+use crate::http::middleware::form_spam::protect_public_form;
+use crate::http::middleware::resolve_team::resolve_team;
 
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
@@ -15,6 +21,28 @@ pub fn routes(route: &mut Router) {
     route.get("/auth/{provider}/redirect", social::redirect);
     route.get("/auth/{provider}/callback", social::callback);
     route.get("/invitations/{invitation}", invitations::show);
+    route
+        .get("/join-offers/{join_offer}", join_offers::show)
+        .middleware(ValidateSignature);
+    route
+        .post("/join-offers/{join_offer}", join_offers::store)
+        .middleware(ValidateSignature);
+
+    route
+        .prefix("/forms")
+        .without_middleware::<resolve_team>()
+        .without_middleware::<PreventRequestForgery>()
+        .without_middleware::<StartSession>()
+        .middleware(form_origin)
+        .group(|route| {
+            route.get("/{domain}", forms::missing_specialty);
+            route.options("/{domain}", forms::missing_specialty);
+            route.get("/{domain}/{specialty}", forms::show);
+            route.options("/{domain}/{specialty}", forms::show);
+            route
+                .post("/{domain}/{specialty}", forms::store)
+                .middleware(protect_public_form);
+        });
 
     route.middleware(Authenticate).group(|route| {
         route.get("/teams", teams::index);
@@ -35,6 +63,15 @@ pub fn routes(route: &mut Router) {
         route.patch("/memberships/{user}", memberships::update);
         route.delete("/memberships/{user}", memberships::destroy);
         route.post("/membership-departures", membership_departures::store);
+
+        route.get("/applications", applications::index);
+        route.get("/applications/{application}", applications::show);
+        route.post("/application-approvals/{application}", application_approvals::store);
+        route.post("/application-declines/{application}", application_declines::store);
+        route.post("/application-join-offers/{application}", application_join_offers::store);
+
+        route.get("/join-offer-completions", join_offer_completions::show);
+        route.post("/join-offer-completions", join_offer_completions::store);
 
         route.get("/tenants", tenants::index);
         route.get("/tenants/{tenant}/edit", tenants::edit);

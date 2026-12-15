@@ -1,6 +1,6 @@
 # Data Model: Single-Database Multi-Tenancy
 
-Schema for [spec.md](spec.md). Types are Laravel for Rust schema types on Postgres. `table.id()` is an auto-incrementing big integer primary key. The application models use `u64` for those ids, matching `User`.
+Schema for [spec.md](spec.md). Types are Laravel for Rust schema types on Postgres. `table.id()` is an auto-incrementing big integer primary key. `User.id` is `u64`. Team, tenant, invitation, and team-record ids are `i64`.
 
 Migrations are forward-only and live in `database/migrations/`. Permission tables are created by `spatie_permission::migrate`, which reads `PERMISSION_TEAMS`. A following migration adds foreign keys from the team columns to `teams.id`. Do not hand-write the five permission tables. `teams` and `tenants` are the application tables. There is no second table beside `tenants` and no second team row per tenant.
 
@@ -37,7 +37,7 @@ The privacy boundary and the Spatie team. One row per team. Spec 001 FR-001, FR-
 | `source_tenant_id` | `foreign_id` to `tenants.id` | yes | Added after `tenants` exists. Set only when `team_type` is `founded`. The tenant whose application created this team. Unique together with `founded_by_user_id`. Restrict on a database delete. Application close keeps the row. |
 | `created_at`, `updated_at` | `timestamps()` | no | |
 
-Indexes: unique `slug`, unique `address`. At most one `is_primary = true` row, enforced in setup and in any later change that would move the mark. There is no `tenant_id` on this table.
+Indexes: unique `slug`, unique `address`, and a partial unique index `teams_one_primary` on `is_primary` where that column is true. There is no `tenant_id` on this table.
 
 Model: `src/models/team.rs`, with `TeamPolicy` and `TeamFactory` in that file. `#[model(table = "teams")]`. The factory flag `is_primary` marks the primary team. Team-owned models expose `query_for_current()` beside their policy and factory and filter on the working `team_id`.
 
@@ -126,7 +126,7 @@ Seeded names, all guard `web`:
 - `comment.create`
 - `team.manage`
 
-`team.manage` is the operator ability. It is not given to `owner`, `member`, or `intern`. `Registrar::before` may allow it for the configured operator email while the request host is the CRM host.
+`team.manage` is the operator ability. It is not given to `owner`, `member`, or `intern`. The operator check lives in `authorize_operator` and allows the configured operator email on the CRM host. `Registrar::before` returns `None` on every check. That callback receives only the subject, so it cannot grant `team.manage` alone. Returning `Some(true)` would allow every permission.
 
 ### roles
 

@@ -24,6 +24,11 @@ pub fn configure() -> ApplicationBuilder {
             ("TRUSTED_PROXIES", ""),
             ("SMS_SENDER", "log"),
             ("WORKFLOW_STORE", "memory"),
+            ("CRM_HOST", "localhost"),
+            ("OPERATOR_EMAIL", "drew@drewroberts.com"),
+            ("PERMISSION_GUARD", "web"),
+            ("X_CLIENT_ID", "test-x-client"),
+            ("X_CLIENT_SECRET", "test-x-secret"),
         ])
         .refresh_database()
 }

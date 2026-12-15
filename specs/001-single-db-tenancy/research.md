@@ -4,191 +4,147 @@
 
 ### Decision
 
-Implement the behavior of [roberts/laravel-singledb-tenancy](https://github.com/roberts/laravel-singledb-tenancy) inside this Laravel Rust application, and implement registered user levels with [spatie/laravel-permission-rust](https://github.com/spatie/laravel-permission-rust) `0.1.4` (`spatie-laravel-permission` on crates.io, Rust import `spatie_permission`). [spec.md](spec.md) is the product source. Where the PHP package disagrees with that spec, the spec wins. A tenant row is the clan a person works in.
+Implement the privacy boundary from [spec.md](spec.md) inside this Laravel Rust application, and implement team roles with [spatie/laravel-permission-rust](https://github.com/spatie/laravel-permission-rust) `0.1.5` (`spatie-laravel-permission` on crates.io, Rust import `spatie_permission`). The spec is the product source. The PHP package [roberts/laravel-singledb-tenancy](https://github.com/roberts/laravel-singledb-tenancy) is a reference for one shared database, soft delete, and a pause timestamp. Where that package treats its tenant row as the clan a person works in, this product uses `teams`. A tenant here is a record that belongs to exactly one team.
 
 ### Rationale
 
-The PHP package is the starting point for resolution, isolation, lifecycle, cache, and commands. The Spatie crate is the Rust port of the role and permission tables, including team-scoped grants. W3RD already has one `users` table and one Postgres database. Both packages assume that shape. The product decisions below keep the privacy rules in the amended spec.
+W3RD already has one `users` table and one Postgres database. The Spatie crate supplies team-scoped role rows. The product decisions below keep one membership store and one team row per team.
 
 ### Alternatives considered
 
-- A hand-rolled `memberships` table with an `owner`/`member` enum. Rejected because the requested user levels are Spatie roles, and a second membership store would drift from `model_has_roles`.
-- One database per tenant. Rejected by the spec, the constitution, and the PHP package.
-- Porting Filament resources. Rejected because this application UI is server-rendered Jinja, HTMX, and Alpine.js. The Filament tenant resource becomes Jinja templates and handlers with the same authorization rules.
+- A hand-rolled `memberships` table. Rejected. The role assignment is `model_has_roles`, and a second store would drift from it.
+- One database per team. Rejected by the spec and the constitution.
+- A Spatie team per tenant, or a `clients` table beside `tenants`. Rejected. `tenants.team_id` is the only link, and any role on the working team can view every tenant of that team.
+- Porting Filament resources. Rejected. The UI is server-rendered Jinja and HTMX.
 
-## Feature map
+## What was adapted from the PHP package
 
 | PHP package behavior | Rust adaptation |
 | --- | --- |
-| `tenants` table: `name`, unique `slug`, nullable unique `domain`, timestamps, soft delete | Same columns. Removal is a soft delete through `deleted_at` and keeps the row. Suspension is a separate nullable `suspended_at` timestamp. See the column-name decision below. |
-| Resolve tenant from the request host (`DomainResolver`, middleware `tenant`, `tenant:domain`, `tenant:subdomain`) | `src/http/middleware/resolve_tenant.rs` reads `request.host()`. Outside production, `FORCE_TENANT_DOMAIN` still selects that domain. The order after that is the product order in [tenant-resolution.md](contracts/tenant-resolution.md). |
-| `TenantContext`, `current_tenant()`, `runWith`, `runWithout` | `laravel::context` on the request task. A queued job dispatched from that request inherits the context values (`docs/context.md`). `tokio::spawn` drops context; work that must keep it uses `laravel::task::spawn`. |
-| `TenantScope` + `HasTenant` global scope | No global scope exists in Laravel for Rust 0.2. `query_for_current()` on the tenant-owned model applies the filter. The model policy returns 404 when `tenant_id` is not the context tenant. |
-| `scope_bindings` | Stays the framework's parent/child check (`docs/models.md`). It requires the child in the URL to belong to the parent parameter. It does not decide which clan is current. |
-| `forTenant` / `forAllTenants` | The super-admin clan index queries the `tenants` table. Customer rows go through `query_for_current()` after the command or request has set context. |
-| Smart fallback when zero tenants exist | `query_for_current()` leaves scoping off only while `tenants` is empty. |
-| Unknown host falls back to tenant id 1 | Left in the PHP package. Here the context stays empty, reads return nothing, and writes fail. The response does not confirm a customer. |
-| Unresolved strategy `continue`, `exception`, `redirect` | The empty-context outcome is the product behavior. Those three strategies are not configuration. |
-| Suspended tenant returns 403 on resolution | Left in the PHP package. A suspended or closed host uses the same empty-context path as an unknown host. Owner "close" sets `suspended_at` and removes that tenant's role assignments and invitations. |
-| Primary row cannot be removed | The row with `is_primary` set cannot be suspended or soft-deleted. The id is whatever the database assigns. A soft delete keeps the row. |
-| `TenantCreated`, `TenantResolved`, `TenantSuspended`, `TenantReactivated`, `TenantDeleted` | One `src/events/tenancy.rs` module, dispatched with `laravel` events. |
-| Cache by domain, existence, and primary tenant (`tenant_resolution:` prefix, TTL 3600) | The application cache. Production uses the database store (`CACHE_STORE=database`). The `redis` feature is not enabled. TTL comes from config and defaults to 3600 seconds. Slug, domain, suspension, and primary-mark changes forget the affected keys. |
-| `tenancy:info`, `tenancy:cache:clear`, `tenancy:cache-fallback-status` | Those three commands live under `src/console/`. |
-| `tenancy:add-column` | Not ported. A later table includes `tenant_id` in the migration that creates it. |
-| `TenantAware` jobs and `TenantAwareCommand` | Not ported. Dispatched jobs already inherit context. A per-tenant command calls a plain function inside a loop that sets context. |
-| Per-tenant PHP route files `routes/tenants/{domain}.php` | One route table in `src/routes/web.rs`. The host changes context and does not add routes. |
-| `AuthorizePrimaryTenant` (`auth.primary`) aborts 404 unless current tenant id is 1 | The middleware returns 404 unless the request host is the marked primary clan. The check is the host, including when the switcher has selected a customer as the working clan. |
-| Super admin is `TENANCY_SUPER_ADMIN_EMAIL` | `Registrar::before` may allow only `tenant.manage` for that email on the primary host. It does not grant clan or membership abilities in a customer clan. |
-| Filament tenant CRUD | Handlers in `src/http/handlers/` and Jinja templates under `resources/views/`. HTMX swaps the switcher, the invitation list, and the member list. The rules are `docs/frontend.md`. |
-| `FORCE_TENANT_DOMAIN` outside production | Same, ignored when the application environment is production. |
+| One table for the privacy boundary, with `name`, unique `slug`, timestamps, soft delete, and a separate pause timestamp | `teams` has those columns, plus unique nullable `address`, `team_type`, and `is_primary`. Pause is `teams.suspended_at`. Close is `deleted_at`. |
+| Resolve the boundary from the request host | `resolve_team` selects a team only on `CRM_HOST`, from session `current_team_id` or the person's only open team. Any other host leaves `team_id` empty. `teams.address` is stored and is not used for selection. |
+| Context helpers and jobs that inherit the current boundary | `laravel::context` keys `team_id`, `team_scope`, and `on_crm`. A queued job dispatched from the request inherits them. `tokio::spawn` drops context. Work that must keep it uses `laravel::task::spawn`. |
+| A global scope on every owned row | Laravel for Rust 0.3 has no Eloquent-style global scope. `query_for_current()` on the team-owned model applies the filter. The policy returns 404 when the row's `team_id` is not the working team. |
+| Unknown host falls back to id 1 | The context stays empty. Reads return nothing. Writes store nothing. The response does not confirm that a team exists. |
+| Suspended host returns 403 | An unavailable or closed team is omitted from the switcher. A non-CRM host uses the empty-context path. |
+| Primary row cannot be removed | The row with `is_primary` set cannot be paused or closed. The id is whatever the database assigns. A partial unique index allows one primary row. |
+| Domain cache, `tenancy:info`, and per-tenant route files | Not ported. Selection is the CRM session, so there is no `tenant_resolution:` cache and no `tenancy:*` command. Routes stay in `src/routes/web.rs`. |
+| Super admin by email on the primary host | `OPERATOR_EMAIL` on `CRM_HOST`. See the registrar decision below. |
 
-## Suspension column
+## Close and unavailable
 
 ### Decision
 
-Store suspension in `tenants.suspended_at`, a nullable timestamp. Active tenants are rows where `suspended_at` is null. Suspension is not a delete. Do not use `deleted_at` for it. A removal is a soft delete: call `soft_deletes()`, which creates `deleted_at`, keep the row, and omit it from ordinary queries.
+Unavailable is an operator pause of a team: `teams.suspended_at` is set, memberships and invitations stay, every tenant's public form stops, and the team cannot be the working team. Clearing `suspended_at` makes the same people able to work again. Close sets `deleted_at` on the team and soft-deletes pending invitations. It does not set `deleted_at` on `model_has_roles`. The team's `deleted_at` ends ordinary work, and an owner can still see who belonged. Making the team available clears only `suspended_at` and leaves a close in place. Closing one tenant sets that tenant's `deleted_at` and leaves the team and its other tenants in place. There is no `suspended_at` on `tenants` and no separate delete action.
 
 ### Rationale
 
-The package README migration is `softDeletes('suspended_at')`. The package model uses Laravel's default `SoftDeletes` column, `deleted_at`, and does not set `DELETED_AT`. The published migration text is the schema this plan follows. Laravel for Rust names the soft-delete helper column `deleted_at` only, so an explicit nullable timestamp keeps the package's column name.
+The spec separates a reversible pause from a close that stays stored. The PHP package's published migration used a soft-delete helper named `suspended_at` while the model used `deleted_at`. This application keeps the two columns apart so a pause and a close cannot overwrite each other.
 
 ### Alternatives considered
 
-- Using `soft_deletes()` / `deleted_at` as the suspension column. That mixes a reversible suspension with a soft delete. Removal uses `deleted_at`. Suspension stays `suspended_at`.
-- A status string. Loses the package's suspend and reactivate timestamps.
+- Using `deleted_at` as the pause column. That would make "make available" reopen a close.
+- Hard-deleting role rows on close. The constitution requires stored records to remain, and the owner of a closed team can still see the roster.
 
-## Current clan and domain resolution
+## Working team
 
 ### Decision
 
-The request host selects the candidate tenant. The primary clan is the row with `is_primary` set, and its `domain` is the application host. On that host, the signed-in person's session `current_tenant_id` selects which clan they are working in, and that value must be an active tenant where they hold a role. A customer domain forces that customer tenant for the request and ignores the switcher session. Tenant-owned reads and writes still require a Spatie role assignment for that team. A missing assignment yields an empty list or a 404, and the response body does not include another clan's name.
+On the CRM host, `resolve_team` uses session `current_team_id` when the signed-in person holds a live role on that open team. One open team is stored in the session automatically. Zero open teams leaves `team_id` empty and shows how to create a team, plus pending invitations for that person's email. A non-CRM host does not read the session team, including when the host equals a tenant's bare domain or the primary team's address. While `teams` is empty, `team_scope` is `off`. After a team exists, an empty working team sets `team_scope` to `enforce`, and `query_for_current()` matches no rows.
 
-A host that matches no open clan, including the host of a suspended or closed customer, leaves `tenant_id` empty. It does not select the primary clan. Reads return nothing and writes fail.
+A public form is spec 002. It follows the tenant whose bare domain was asked and does not use this middleware to pick a team.
 
 ### Rationale
 
-The package resolves by host and then scopes every `HasTenant` query to that host's tenant, and its default failure handling selects tenant id 1. Spec FR-023 and FR-024 require an unmatched or unavailable address to select no clan. The switcher on the primary host, and the host itself on a customer domain, satisfy FR-014 and FR-022 together. Spatie's team docs say the application must validate team membership before building the team context. A numeric id is a poor primary mark because tests, a reseed, and a restore assign ids independently.
+Spec FR-014, FR-022, and FR-023 select the working team on W3RD.io and refuse to treat any other address as a team selector. The PHP package's host order would confirm a team by answering on its address.
 
 ### Alternatives considered
 
-- Session switcher only, with no domain resolution. That drops FR-022.
-- Host resolution only, with no switcher. That breaks FR-014 for people who belong to several clans on the application host.
-- Falling back to the primary row, returning 403 with `Tenant is suspended`, or branching on `id == 1`. Each of those contradicts the amended spec.
+- Selecting the team from `teams.address` or from `tenants.domain` for signed-in CRM pages. That collapses the CRM address, the public bare domain, and the working team into one field.
+- Falling back to the primary team. The spec says the primary team is not a default destination.
 
 ## Isolation without a global scope
 
 ### Decision
 
-Tenant-owned models expose `query_for_current()` next to the policy and factory. `query_for_current()` filters `tenant_id` to the context id. When at least one tenant exists and the context has no tenant, it returns an empty result without querying customer rows. Inserts set `tenant_id` from the context and fail before insert when the context is empty. The model policy returns 404 when the row's `tenant_id` is not the context tenant, including when the signed-in person holds a role in that other clan. Handlers receive rows that already passed that check.
+Team-owned models expose `query_for_current()` next to the policy and factory. When `team_scope` is `enforce` and `team_id` is absent, the helper filters to a key that matches nothing. Inserts that require a team read `current_team_id()` and store nothing when it is absent. The model policy returns 404 when the row's team is not the working team. `can_view_team` still allows a closed team when the caller holds a live owner role, so the owner can see the kept records. A paused team is not a working team.
 
-`scope_bindings` remains available for a nested resource whose child must belong to the parent parameter in the URL. A binding that succeeds for a parent clan the person belongs to is still refused when that clan is not the context tenant.
+`scope_bindings` remains the framework's parent/child check. It does not decide which team is current. Membership updates bind the second `User` with the route parameter `{user}`, because route model binding uses the model's parameter name.
 
 ### Rationale
 
-Laravel for Rust 0.2 documents `scope_bindings` for nested routes and has no Eloquent global scope. A helper on the model is the local equivalent of `HasTenant`, and principle VII keeps that helper beside the model that owns the rows. Short-circuiting to an empty result avoids a raw `1 = 0` predicate. The PHP scope uses `whereRaw('1 = 0')` when tenants exist and no context is set; the empty result matches that outcome. FR-003 allows access only while the clan is current, so a URL that names another membership is a 404.
+Laravel for Rust documents `scope_bindings` for nested routes and has no global scope. A helper on the model is the local equivalent of a tenant scope, and principle VII keeps that helper beside the model.
 
 ### Alternatives considered
 
-- Remembering to add `tenant_id` in each handler. A missed filter leaks rows, which is the failure the PHP scope exists to prevent.
-- A process-wide tenant singleton. Concurrent requests share the process. `laravel::context` is task-local to the request, command, or job.
-- Treating `scope_bindings` as the tenancy boundary. It answers "does this child belong to the parent in the URL?" and still serves a person who belongs to the parent named in the URL. That parent may be a different clan from the one they are working in.
-- A `src/tenancy/` module whose job is remembering `tenant_id`. The model method and the middleware already have those jobs.
+- Filtering only inside each handler. A missed filter would leak another team's rows.
+- A process-wide team singleton. Concurrent requests share the process. `laravel::context` is task-local.
 
-## User levels via Spatie permissions
+## Roles
 
 ### Decision
 
-Add `spatie-laravel-permission = "0.1.4"`. Register `spatie_permission::service_provider::<User, spatie_permission::TeamRole>()` from `src/app.rs`. Set `PERMISSION_TEAMS=true` and `PERMISSION_GUARD=web` before the permission migration runs. Call `spatie_permission::migrate` from an application migration. The team id is `teams.id`. A clan and a client must not share `tenants.id` as that id, because both sequences start at 1 and the crate stores one integer.
+Use `spatie-laravel-permission` 0.1.5 with `default-features = false`. Register `service_provider::<User, TeamRole>()` from `src/app.rs`. Set `PermissionConfig.teams = true` in application config before `spatie_permission::migrate` runs. The published 0.1.4 migration function takes `laravel::db::AnyTransaction`, which 0.3 removed. 0.1.5 takes `&mut Transaction<'_>` and requires `laravel-rust` 0.3. The application crate is 0.3 for that reason.
 
-Registered levels are global roles (`roles.team_id` is null) assigned on `model_has_roles`:
+Global roles `owner`, `member`, and `intern` are created with a null `roles.team_id`. The permission lists are in `src/support/tenancy.rs` and [permission-levels.md](contracts/permission-levels.md). `team.manage` is seeded and given to no role.
 
-| Level | Role name | Team | Who receives it | Permissions on that team |
-| --- | --- | --- | --- | --- |
-| Clan owner | `owner` | The clan team (`client_id` null) | The person who creates the clan, and anyone a clan owner promotes | Every permission except `tenant.manage`. Policy treats the client and application permissions as every client in the clan. |
-| Clan member | `member` | The clan team | A person who accepts a clan invitation | `clan.view`, `membership.view`, `client.view`, `application.view`, `comment.view`, `comment.create`. Policy treats the client and application views as every client in the clan. |
-| Intern | `intern` | The clan team | The usual approved application, or a clan invitation | `clan.view`, `comment.view`, `comment.create`. Policy lets them read their own joined application. They do not receive `client.view` or `application.view`. An existing `owner` or `member` on that team is not replaced. |
-| Client owner | `client-owner` | That client's team | A person invited or promoted on that client | `client.view`, `client.update`, `client.close`, `client-membership.view`, `client-membership.invite`, `client-membership.remove`, `client-membership.promote`, `invitation.view`, `invitation.revoke`, `application.view`, `application.approve` |
-| Client member | `client-member` | That client's team | A person who accepts a client invitation | `client.view`, `application.view` |
+`Registrar::before` is installed and returns `None`. In 0.1.5 the callback is `Fn(Subject) -> Option<bool>` for every permission check. It cannot see the permission name. `Some(true)` would allow every ability, including owner actions in teams the operator does not belong to. `authorize_operator` therefore checks `OPERATOR_EMAIL` and the CRM host for the admin routes.
 
-`application.approve` is also a direct grant on `model_has_permissions` for the clan team (every client) or one client team. Clan `owner` and `client-owner` already hold it through the role.
+`assign_role` writes `model_has_roles` itself. It sets `deleted_at` on other live rows for that person and team, then clears `deleted_at` on the target role or inserts it. Authorization uses that `deleted_at` column because the crate's `has_role` ignores it. Direct permission grants are not seeded.
 
-The package does not inherit a parent team. Handlers check `for_team(clan_team_id)` and, when that does not allow the action, `for_team(client_team_id)`. A clan role is not copied onto each client team.
-
-A person has at most one role on a given team and may hold the clan role plus a role on many clients, including clients in many clans. Accepting an invitation or finishing an approved application adds that assignment and leaves the current clan unchanged. Changes use `sync_roles` on that team so a second level cannot stick there. A client may have zero `client-owner` rows because the clan owner remains accountable. The last clan `owner` still cannot be removed.
-
-The super admin remains the configured email. `Registrar::before` may allow only the permission `tenant.manage`, and only when the request host is the marked primary clan. It leaves clan and membership permissions to the team role check, including while the operator is switched into a customer clan.
-
-`User` keeps a global identity. Set `#[model(table = "users", morph = "user")]` so pivot `model_type` is the stable string `user`. The existing `users.id` is `u64`. Spatie's built-in `TeamRole` stores `model_id` as `i64` (`big_integer`, unsigned on MySQL). Serial ids fit in both. `Subject::for_model` stringifies `User::Id`.
-
-`tenants.clan_type` is a Postgres enum, `team` or `founded`. `clients.client_type` is a Postgres enum, `intern` or `founding`, default `intern`. Approval copies `client_type` onto the application. An intern join assigns `intern` on the source clan team. A founding join inserts a `founded` tenant with `source_client_id` and `founded_by_user_id` in the same transaction as its clan team and `owner` assignment. The unique pair (`source_client_id`, `founded_by_user_id`) refuses a second founded clan.
-
-Creating a clan inserts the tenant with `clan_type = team`, inserts its clan team (`teams.client_id` null), and assigns `owner` on that team id inside one `db::transaction`. Creating a client inserts the client, its `client_type`, and its team inside one transaction and does not assign a client role to the clan owner. Accepting an invitation assigns `role_name` on the clan team or the named client team and sets `accepted_at` in that same transaction. It does not change `current_tenant_id` when the person is already working in a clan. Removing a member, leaving, or closing the clan soft-deletes the affected team assignments inside the action's transaction. The rows stay stored. The last remaining clan `owner` cannot be removed or replaced with `member`. A client may have zero `client-owner` assignments. That refusal lives in the action, and a test calls the action directly.
-
-Package commands used by operators: `permission:create-permission`, `permission:create-role`, `permission:assign-role` with `--team-id`, `permission:show`, and `permission:cache-reset`.
+`User.id` is `u64`. Pivot `model_id` is `i64`. Assignment converts with `i64::try_from`. The morph is `user`. Guard name comes from `PERMISSION_GUARD` and defaults to `web`.
 
 ### Rationale
 
-The crate's teams mode is the PHP team feature: global roles have a null team id, and every assignment row requires a team id. Clan and client are two kinds of team in one `teams` table so those ids cannot collide. The spec's membership entity is this assignment, so the plan does not add a parallel `memberships` table.
+One global role definition per level keeps the grid the same on every team. The assignment pivot supplies the team. The crate's team schema is the membership store the spec describes.
 
 ### Alternatives considered
 
-- Teams disabled, with the tenant encoded in the role name (`owner:acme`). Rejected because renaming a slug would fork role identity, and the crate already has team columns.
-- A custom `RoleModel` with `ModelKey = u64`. Deferred. Use it only if `Subject::for_model` fails to compile against `User`'s `u64` id. The table layout stays the package schema either way.
-- Seeding a distinct owner role per tenant. Rejected. Global roles keep one definition of each level, and the assignment pivot supplies the team.
-- Using `tenants.id` as `model_has_roles.team_id` once clients exist. Rejected because a client id and a clan id can be the same integer, and the crate stores one team id with no type column.
+- Calling `remove_role` or `sync_roles` for a departure. Those crate methods hard-delete the pivot row.
+- Returning `Some(true)` from `Registrar::before` for the operator email. That grants every permission on every team.
+- A custom role type with `ModelKey = u64`. Serial ids fit in `i64`. The extra type is unnecessary.
+
+## Closed values
+
+### Decision
+
+`TeamType` (`ordinary`, `founded`), `TenantType` (`member`, `founding`), `InvitationRole` (`member`, `intern`), and `TeamRoleName` (`owner`, `member`, `intern`) derive `Clone`, `Debug`, `Serialize`, `Deserialize`, and `Enum`, with `#[serde(rename_all = "snake_case")]`. Columns are `string`. There is no Postgres enum type and no second list inside `enumeration()`.
+
+### Rationale
+
+Constitution IX. The schema `enumeration()` helper decodes as `String` and would be a second list of the same names.
+
+### Alternatives considered
+
+- Separate PHP-style enum class files. The Laravel Rust pattern is the enum beside the model, or in `src/support/` when two features share it.
+- Storing the ordinary team type as `team`. That name collides with the entity.
+
+## Invitations and sign-in
+
+### Decision
+
+Invitations are a W3RD table. `role_name` is `member` or `intern`. `expires_at` is seven days. One pending row per email and team is enforced in the invite transaction. Ending an invitation sets `deleted_at`. The queued message names the team and the inviter. The HTTP response does not reveal whether the email has an account.
+
+Sign-in is the X driver in `src/social/`. Password may be stored and is not a sign-in method. There is no public registration form. The X callback signs in an existing provider identity. With a pending invitation in the session and no matching provider user, it creates the account from the invitation email. Without that session it returns to login and creates no account. X identity is `provider` plus `provider_id`. An existing row with no `provider_id` may be linked when the invitation email matches, so the seeded operator can complete a first X login. A second provider identity for an email that already has a provider id is not attached to that row.
+
+`finish_member_join` and `finish_founding_join` live in `src/actions/tenancy.rs` for spec 002 to call. This feature does not register the public form, the approval screen for applications, or the join page.
+
+### Rationale
+
+Spec FR-007 and FR-009 through FR-012 require X sign-in, a seven-day email invitation, and a single pending invite. The join finishers are the tenancy outcome of an approved application. The form that collects the application is the next feature.
 
 ## Tests
 
 ### Decision
 
-Proof is `#[laravel::test]` feature tests of this application's behavior, plus a direct call to the last-owner action. Isolation creates two clans with two owners, requests the other clan's URL, asserts not found, and asserts the body lacks the other clan's name. Invitation expiry calls `app.travel` past seven days. The invitation scenario uses `mail::fake` and `queue::fake`. The primary clan is built with the factory flag `is_primary`. Scenarios are listed in [quickstart.md](quickstart.md).
+Proof is `#[laravel::test]` feature tests listed in [quickstart.md](quickstart.md). Isolation uses two teams and asserts not found. Invitation expiry uses `app.travel`. Delivery uses `mail::fake`. The working-record job uses `queue::fake` and then the sync driver. The primary team comes from `ensure_setup`, which looks up `OPERATOR_EMAIL`. Tests do not assume that row's id.
 
 ### Rationale
 
-Constitution principle VI asks for tests of W3RD's behavior. The action test calls the last-owner refusal directly, so the rule is proven in the transaction that enforces it. Spatie's permission-cache internals and the framework router already have their own tests.
-
-### Alternatives considered
-
-- Assuming the seeded primary row is id 1. A reseed or a restore assigns a different id and the test would protect the wrong row.
-- Asserting the PHP package's 403 `Tenant is suspended`. Spec FR-023 and FR-024 require the empty, non-confirming response.
-
-## Invitations
-
-### Decision
-
-Invitations stay a W3RD table. Neither reference package has them. `role_name` records the level that acceptance will assign, default `member`. Owners may invite only a level whose permissions are a subset of their own. The first version invites `member` only. `expires_at` is `laravel::now()` plus 7 days. The invitation mail is queued. The HTTP response is the same whether the email already has an account, and the message names this clan and the inviter.
-
-Screens are Jinja under `resources/views/`. HTMX swaps the switcher, the invitation list, and the member list. The member list eager-loads the user, uses a stable `ORDER BY`, and includes only the current clan. `docs/frontend.md` is the UI rule.
-
-### Rationale
-
-Spec FR-009 through FR-012 require email invitations, a seven-day expiry, revoke, and a single pending invite per email and clan. The role column lets a later level be invited without a second table. One transaction keeps the role assignment and `accepted_at` together. Queued mail keeps the HTTP response free of account-existence timing.
-
-## Commands and later tables
-
-### Decision
-
-Console support is `tenancy:info`, `tenancy:cache:clear`, and `tenancy:cache-fallback-status`. Create, invite, accept, switch, leave, and close are functions in `src/actions/tenancy.rs`, each in one `db::transaction`. A command that must visit every active clan loops, sets `laravel::context` to that tenant, and calls a plain function. Later tenant-owned tables declare `tenant_id` in the migration that creates them.
-
-### Rationale
-
-The framework already inherits context into queued jobs, so a `TenantAware` job wrapper would record the same value twice. A `TenantAwareCommand` base and a `tenancy:add-column` scaffolder each exist to remember `tenant_id` for tables that should name their column when they are born. Principle VII leaves that work on the model, the action, and the migration.
-
-### Alternatives considered
-
-- Porting `tenancy:add-column` and `TenantAwareCommand` for package parity. The spec's later-table rule is the creating migration, and a per-tenant command is a loop at the call site.
+Constitution principle VI asks for tests of this application's behavior. The framework's router and Spatie's cache already have their own tests.
 
 ## Spec alignment
 
 ### Decision
 
-On 2026-12-09 the owner asked for these product decisions to be written into the feature documents. [spec.md](spec.md) now includes web addresses, unavailable clans, the marked primary clan, owner and member as the only membership levels, and a limited operator. This research, the data model, the contracts, and the quickstart match that spec. Tasks and application code wait until they are requested.
-
-### Rationale
-
-Constitution principle I says implementation follows the spec. The earlier plan recorded package behavior the spec still excluded. The amendment closes that gap before tasks exist.
-
-### Alternatives considered
-
-- Leaving the spec's original assumptions in place and treating the plan as a second source. Implementation would then have two sources, and principle I would still block the work.
-- Encoding Rust type names, middleware, and status codes in `spec.md`. The spec stays in product language. The plan and contracts carry the Laravel Rust shape.
+On 2026-12-14 the owner settled the product language. The privacy boundary is a team. A tenant belongs to one team and has one bare domain. A new team starts empty until an owner of the admin team approves each tenant. Intern is a team role. Founding creates a team with no tenants. [spec.md](spec.md), [data-model.md](data-model.md), this research, the contracts, and the quickstart describe that model. The spec status remains Draft.

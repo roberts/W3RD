@@ -1,0 +1,37 @@
+<nav class="mx-auto flex w-full max-w-xl flex-col gap-4 px-6 pt-8">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <a href="/" class="text-sm font-medium tracking-tight text-ink">W3RD<span class="font-mono text-phosphor">.io</span></a>
+        <p class="font-mono text-2xs text-phosphor">{{ role_name }} · {{ team_name }}</p>
+    </div>
+    <form method="post" action="/current-team" hx-boost="true" class="flex flex-wrap items-end gap-3">
+        {{ csrf_field() }}
+        <input type="hidden" name="_method" value="PATCH">
+        <label class="flex min-w-0 flex-1 flex-col gap-1 font-mono text-2xs text-mist">
+            Working team
+            <select name="team_id" class="border border-phosphor/30 bg-void px-2 py-2 text-sm text-ink">
+                {% for team in open_teams %}
+                    <option value="{{ team.id }}" {% if team.slug == team_slug %}selected{% endif %}>{{ team.name }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <button type="submit" class="border border-phosphor/40 px-3 py-2 font-mono text-2xs text-phosphor">Work in this team</button>
+    </form>
+    <div class="flex flex-wrap gap-4 font-mono text-2xs text-mist">
+        <a href="/teams" class="text-ink">Team</a>
+        <a href="/tenants" class="text-ink">Tenants</a>
+        <a href="/team-records" class="text-ink">Records</a>
+        {% if role_name == "owner" or role_name == "member" %}
+            <a href="/memberships" class="text-ink">People</a>
+        {% endif %}
+        {% if role_name == "owner" %}
+            <a href="/invitations" class="text-ink">Invitations</a>
+            <a href="/teams/{{ team_slug }}/edit" class="text-ink">Settings</a>
+        {% endif %}
+        {% if is_admin_owner %}
+            <a href="/tenant-approvals/create" class="text-ink">Approve a tenant</a>
+        {% endif %}
+        {% if is_operator %}
+            <a href="/admin/teams" class="text-ink">Admin</a>
+        {% endif %}
+    </div>
+</nav>

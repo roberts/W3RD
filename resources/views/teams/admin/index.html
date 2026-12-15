@@ -1,0 +1,20 @@
+{% extends "layouts.app" %}
+
+{% block title %}Team records · W3RD.io{% endblock %}
+
+{% block content %}
+    <main class="mx-auto w-full max-w-xl px-6 py-12">
+        <h1 class="text-3xl font-medium tracking-tight">Team records</h1>
+        <ul class="mt-8 border-y border-phosphor/20">
+            {% for team in teams %}
+                <li class="flex items-baseline justify-between gap-4 border-b border-phosphor/15 py-4 last:border-b-0">
+                    <a href="/admin/teams/{{ team.slug }}" class="text-ink">{{ team.name }}</a>
+                    <span class="font-mono text-2xs text-mist">
+                        {% if team.deleted_at %}closed{% elif team.suspended_at %}unavailable{% else %}open{% endif %}
+                        {% if team.is_primary %}· primary{% endif %}
+                    </span>
+                </li>
+            {% endfor %}
+        </ul>
+    </main>
+{% endblock %}

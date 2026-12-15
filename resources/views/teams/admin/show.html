@@ -1,0 +1,45 @@
+{% extends "layouts.app" %}
+
+{% block title %}{{ team.name }} · Admin{% endblock %}
+
+{% block content %}
+    <main class="mx-auto w-full max-w-xl px-6 py-12">
+        <p class="font-mono text-2xs text-phosphor">{{ team.slug }}</p>
+        <h1 class="mt-3 text-3xl font-medium tracking-tight">{{ team.name }}</h1>
+        <dl class="mt-6 grid gap-2 font-mono text-sm text-mist">
+            <div>Type {{ team.team_type }}</div>
+            <div>{% if team.deleted_at %}Closed{% elif team.suspended_at %}Unavailable{% else %}Open{% endif %}</div>
+            {% if team.address %}<div>Address {{ team.address }}</div>{% endif %}
+        </dl>
+        {% if not team.is_primary and not team.deleted_at %}
+            {% if team.suspended_at %}
+                <form method="post" action="/admin/teams/{{ team.slug }}/suspension" class="mt-8">
+                    {{ csrf_field() }}
+                    <input type="hidden" name="_method" value="DELETE">
+                    <button type="submit" class="border border-phosphor/40 px-4 py-2 font-mono text-sm text-phosphor">Make available</button>
+                </form>
+            {% else %}
+                <form method="post" action="/admin/teams/{{ team.slug }}/suspension" class="mt-8">
+                    {{ csrf_field() }}
+                    <button type="submit" class="border border-phosphor/40 px-4 py-2 font-mono text-sm text-phosphor">Make unavailable</button>
+                </form>
+            {% endif %}
+        {% endif %}
+        {% if belongs %}
+            <h2 class="mt-10 font-mono text-2xs text-phosphor">People</h2>
+            <ul class="mt-3 border-y border-phosphor/20">
+                {% for person in people %}
+                    <li class="border-b border-phosphor/15 py-3 last:border-b-0">{{ person.name }} · {{ person.email }} · {{ person.role_name }}</li>
+                {% endfor %}
+            </ul>
+            <h2 class="mt-10 font-mono text-2xs text-phosphor">Tenants</h2>
+            <ul class="mt-3 border-y border-phosphor/20">
+                {% for tenant in tenants %}
+                    <li class="border-b border-phosphor/15 py-3 last:border-b-0">{{ tenant.name }}</li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="mt-8 text-mist">Membership and tenant working records stay with the people on this team.</p>
+        {% endif %}
+    </main>
+{% endblock %}

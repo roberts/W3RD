@@ -1,0 +1,89 @@
+use laravel::prelude::*;
+use laravel::validation::InvalidInput;
+use laravel::view::View;
+use serde_json::Value;
+
+use crate::actions::tenancy::{self, NewTenant};
+use crate::models::{Tenant, TenantPolicy, User};
+use crate::support::tenancy::TenantType;
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct TenantChanges {
+    #[validate(required, max_length(255))]
+    name: String,
+    #[transform(lowercase)]
+    #[validate(required, alpha_dash, max_length(255))]
+    slug: String,
+    #[validate(required)]
+    tenant_type: TenantType,
+    #[validate(max_length(255))]
+    domain: Option<String>,
+    step_one_choices: Option<String>,
+    step_two_choices: Option<String>,
+}
+
+pub async fn index(_user: Authenticated<User>) -> laravel::Result<View> {
+    let tenants = Tenant::query_for_current().order_by(Tenant::name.asc()).get().await?;
+
+    Ok(view("tenants.index", data! { tenants }))
+}
+
+pub async fn show(user: Authenticated<User>, tenant: Tenant) -> laravel::Result<View> {
+    user.authorize(TenantPolicy::view, &tenant).await?;
+
+    Ok(view("tenants.show", data! { tenant }))
+}
+
+pub async fn edit(user: Authenticated<User>, tenant: Tenant) -> laravel::Result<View> {
+    user.authorize(TenantPolicy::update, &tenant).await?;
+
+    Ok(view("tenants.edit", data! { tenant }))
+}
+
+pub async fn update(
+    user: Authenticated<User>,
+    tenant: Tenant,
+    Valid(input): Valid<TenantChanges>,
+) -> laravel::Result<Redirect> {
+    user.authorize(TenantPolicy::update, &tenant).await?;
+    let input = new_tenant(tenant.team_id, input)?;
+    let tenant = tenancy::update_tenant(&user, tenant, input).await?;
+
+    Ok(redirect!(show, &tenant).with("status", "Tenant updated."))
+}
+
+pub async fn destroy(user: Authenticated<User>, tenant: Tenant) -> laravel::Result<Redirect> {
+    user.authorize(TenantPolicy::close, &tenant).await?;
+    tenancy::close_tenant(&user, tenant).await?;
+
+    Ok(redirect!(index).with("status", "Tenant closed."))
+}
+
+fn new_tenant(team_id: i64, input: TenantChanges) -> laravel::Result<NewTenant> {
+    Ok(NewTenant {
+        team_id,
+        name: input.name,
+        slug: input.slug,
+        tenant_type: input.tenant_type,
+        domain: input.domain,
+        step_one_choices: parse_choices("step_one_choices", input.step_one_choices)?,
+        step_two_choices: parse_choices("step_two_choices", input.step_two_choices)?,
+    })
+}
+
+fn parse_choices(field: &str, value: Option<String>) -> laravel::Result<Option<Value>> {
+    let Some(value) = value else {
+        return Ok(None);
+    };
+    let value = value.trim();
+    if value.is_empty() {
+        return Ok(None);
+    }
+
+    serde_json::from_str(value).map(Some).map_err(|_| {
+        let mut errors = InvalidInput::new();
+        errors.add(field, "Enter JSON for the choices.");
+        laravel::Error::from(errors)
+    })
+}

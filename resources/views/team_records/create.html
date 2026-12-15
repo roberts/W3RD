@@ -1,0 +1,33 @@
+{% extends "layouts.app" %}
+
+{% block title %}Keep a record · W3RD.io{% endblock %}
+
+{% block content %}
+    <main class="mx-auto w-full max-w-xl px-6 py-12">
+        <h1 class="text-3xl font-medium tracking-tight">Keep a record</h1>
+        <form method="post" action="/team-records" class="mt-8 flex flex-col gap-5">
+            {{ csrf_field() }}
+            <label class="flex flex-col gap-1 text-sm">
+                Title
+                <input name="title" value="{{ old('title', '') }}" required class="border border-phosphor/30 bg-void px-3 py-2">
+                {% if error("title") %}<span class="font-mono text-2xs text-phosphor">{{ error("title") }}</span>{% endif %}
+            </label>
+            <label class="flex flex-col gap-1 text-sm">
+                Body
+                <textarea name="body" class="border border-phosphor/30 bg-void px-3 py-2">{{ old('body', '') }}</textarea>
+            </label>
+            {% if tenants %}
+                <label class="flex flex-col gap-1 text-sm">
+                    Tenant
+                    <select name="tenant_id" class="border border-phosphor/30 bg-void px-3 py-2">
+                        <option value="">Team record</option>
+                        {% for tenant in tenants %}
+                            <option value="{{ tenant.id }}">{{ tenant.name }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+            {% endif %}
+            <button type="submit" class="w-fit border border-phosphor/40 px-4 py-2 font-mono text-sm text-phosphor">Keep record</button>
+        </form>
+    </main>
+{% endblock %}

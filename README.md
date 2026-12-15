@@ -22,7 +22,11 @@ Niche sites collect interest from a specific audience. W3RD is their common back
 
 ## Team project management
 
-A team is the gamification-based project-management team and can have many tenants. A new team starts with none. An owner of the admin team approves each tenant. A person may belong to several teams and works in one at a time. Owner, member, and intern are roles on the team, and any of those roles can see every tenant of the working team. The usual tenant type adds an approved applicant as a member. A founding tenant type creates a team for that applicant.
+A team is the gamification-based project-management group and can have many tenants. A new team starts with none. Setup creates one ordinary primary team, the admin team, with no tenants, and makes the prepared operator its owner. An owner of that admin team approves each later tenant. Approving a tenant does not give the admin a role on the team that receives it. A person may belong to several teams and works in one at a time. The signed-in CRM on W3RD.io remembers that choice. A team's CRM address does not choose it, and a host that is not the CRM selects no team.
+
+Owner, member, and intern are roles on the team. The permissions belong to the role and are the same on every team. Any of those roles can see every tenant of the working team and can comment. A member can also see the roster and add or update working records. An owner can also invite, change roles, remove people, edit the team's address, rename the team, edit and close tenants, set one bare domain and the form choices, and close the team. An intern cannot see the roster. The usual tenant type adds an approved applicant as a member. A founding tenant type creates a founded team with no tenants and makes the applicant its owner.
+
+Closing a team or a tenant keeps the row and stops that public form. Closing the team also stops every tenant's form. Making a team unavailable is an operator pause: memberships and invitations stay, public forms stop, and the same people return when the operator makes it available. Making a team available does not reopen a close. The primary team cannot be closed or paused.
 
 - The tenant, the engagement, and the delivery status live in the same CRM as the original lead, attached to that team.
 - Specifications are written under `specs/` and accepted by the repository owner before implementation.

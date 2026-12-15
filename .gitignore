@@ -1,5 +1,8 @@
 # Rust
 /target
+*.rs.bk
+*.rlib
+*.prof*
 
 # Node and Vite
 /node_modules

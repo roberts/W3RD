@@ -1,0 +1,20 @@
+{% extends "layouts.app" %}
+
+{% block title %}Invitation · {{ team.name }}{% endblock %}
+
+{% block content %}
+    <main class="mx-auto w-full max-w-xl px-6 py-12">
+        <p class="font-mono text-2xs text-phosphor">Invitation</p>
+        <h1 class="mt-3 text-3xl font-medium tracking-tight">{{ team.name }}</h1>
+        <p class="mt-4 text-mist">You are invited as {{ invitation.role_name }}.</p>
+        {% if signed_in %}
+            <form method="post" action="/invitation-acceptances/{{ invitation.id }}" class="mt-8">
+                {{ csrf_field() }}
+                <button type="submit" class="border border-phosphor/40 px-4 py-2 font-mono text-sm text-phosphor">Join {{ team.name }}</button>
+                {% if error("invitation") %}<p class="mt-2 font-mono text-2xs text-phosphor">{{ error("invitation") }}</p>{% endif %}
+            </form>
+        {% else %}
+            <a href="/auth/x/redirect" class="mt-8 inline-flex border border-phosphor/40 px-4 py-2 font-mono text-sm text-phosphor">Sign in with X to join</a>
+        {% endif %}
+    </main>
+{% endblock %}

@@ -5,11 +5,23 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="color-scheme" content="dark">
         <title>{% block title %}W3RD.io{% endblock %}</title>
+        <meta name="csrf-token" content="{{ csrf_token() }}">
         <link rel="preconnect" href="https://fonts.bunny.net">
         <link rel="stylesheet" href="https://fonts.bunny.net/css?family=inter:400,500,600|ibm-plex-mono:400,500">
         {{ vite("resources/css/app.css") }}
+        <script src="https://unpkg.com/htmx.org@2.0.4"></script>
     </head>
     <body class="min-h-dvh bg-void font-sans text-ink antialiased">
+        {% if show_team_nav %}
+            {% if team_name %}
+                {% include "teams.switcher" %}
+            {% else %}
+                {% include "teams.none" %}
+            {% endif %}
+            {% if session("status") %}
+                <p class="mx-auto w-full max-w-xl px-6 pt-4 font-mono text-2xs text-phosphor">{{ session("status") }}</p>
+            {% endif %}
+        {% endif %}
         {% block content %}{% endblock %}
     </body>
 </html>

@@ -1,10 +1,13 @@
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, model};
+use spatie_permission::{PermissionConfig, Registrar, TeamRole};
 
 use crate::config::server::Server;
 use crate::http::middleware::example_middleware;
+use crate::http::middleware::resolve_team::resolve_team;
 use crate::models::User;
 use crate::routes;
+use crate::social::X;
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
@@ -12,6 +15,29 @@ pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
+        .with_providers(|providers| {
+            providers.add(spatie_permission::service_provider::<User, TeamRole>());
+        })
+        .with_config(|config, env| {
+            let mut permissions = PermissionConfig::from_env(env);
+            permissions.teams = true;
+            config.set(permissions);
+        })
+        .with_services(|app| {
+            app.social().extend("x", |_| X);
+            // `Registrar::before` receives the subject and not the permission name.
+            // `Some(true)` would allow every check, including another team's records.
+            app.singleton(async |app| {
+                let config = app
+                    .config()
+                    .get::<PermissionConfig>()
+                    .cloned()
+                    .ok_or_else(|| laravel::Error::msg("Permission configuration is missing."))?;
+                let registrar = Registrar::<TeamRole>::new(config)?;
+
+                Ok(registrar.before(|_subject| async { Ok(None) }))
+            });
+        })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
         })
@@ -35,6 +61,7 @@ pub fn configure() -> ApplicationBuilder {
 
             middleware.web(|web| {
                 web.append(example_middleware);
+                web.append(resolve_team);
             });
         })
 }

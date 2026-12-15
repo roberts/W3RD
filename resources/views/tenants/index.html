@@ -1,0 +1,22 @@
+{% extends "layouts.app" %}
+
+{% block title %}Tenants · W3RD.io{% endblock %}
+
+{% block content %}
+    <main class="mx-auto w-full max-w-xl px-6 py-12">
+        <h1 class="text-3xl font-medium tracking-tight">Tenants</h1>
+        <p class="mt-3 text-mist">Every role on this team can see every tenant the admin team has added.</p>
+        {% if tenants %}
+            <ul class="mt-8 border-y border-phosphor/20">
+                {% for tenant in tenants %}
+                    <li class="flex items-baseline justify-between gap-4 border-b border-phosphor/15 py-4 last:border-b-0">
+                        <a href="/tenants/{{ tenant.id }}" class="text-ink">{{ tenant.name }}</a>
+                        <span class="font-mono text-2xs text-mist">{{ tenant.domain or "no domain" }}</span>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="mt-8 text-mist">This team has no tenants yet.</p>
+        {% endif %}
+    </main>
+{% endblock %}

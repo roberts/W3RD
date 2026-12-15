@@ -1,46 +1,46 @@
-# Contract: Tenant Resolution
+# Contract: Working-Team Resolution
 
-Package source, adapted to [spec.md](../spec.md): `TenantResolutionMiddleware`, `DomainResolver`, `SmartFallback` while no clans exist, and `AuthorizePrimaryTenant` checked against the primary host.
+Middleware `resolve_team` runs in the `web` group after the session starts. It writes `on_crm`, `team_scope`, and, when a team is selected, `team_id` into `laravel::context`. Routes stay in `src/routes/web.rs`. A queued job dispatched during the request inherits this context. `StoreWorkingNote` writes a `team_records` row only when `team_id` is present and returns without writing when it is absent.
 
-Middleware `resolve_tenant` runs in the `web` group after the session starts. It writes `tenant_id`, `tenant_host_primary`, and `tenant_scope` into `laravel::context` and dispatches `TenantResolved` when it selects a tenant. Routes stay in `src/routes/web.rs`. A queued job dispatched during the request inherits this context.
-
-The primary clan is the row with `is_primary` set. Its `domain` is the application host.
+The CRM host is `CRM_HOST` (`Tenancy.crm_host`). Comparison is case-insensitive. The primary team is the row with `is_primary` set. Its address, when an owner later sets one, does not select it.
 
 ## Order
 
-1. Outside production, `FORCE_TENANT_DOMAIN` selects the active tenant with that `domain` and stops. Production ignores the variable.
-2. When the `tenants` table has no rows, set `tenant_scope` to `off` and continue. Customer queries are unscoped only in this state, so the first clan can be created.
-3. When the host equals an active customer `domain` (`suspended_at` is null and `is_primary` is false), select that tenant. The session switcher does not apply.
-4. When the host equals the marked primary clan's `domain`, set `tenant_host_primary`. Replace `tenant_id` with the session `current_tenant_id` when that id is an active tenant and the signed-in user holds a role there. A guest, or a session value the user does not belong to, keeps the primary clan for the public shell and still cannot read other clans' rows.
-5. When the host matches a suspended tenant, or matches no tenant, leave `tenant_id` empty and set `tenant_scope` to `enforce`. Leave the primary clan unselected. Tenant-owned reads return empty. Tenant-owned writes fail. The response uses the same shape for both cases and does not confirm that a customer exists.
+1. Record `on_crm` from `request.host()` and the configured CRM host.
+2. When `teams` has no rows, set `team_scope` to `off` and continue. Team-owned queries are unscoped only in this state, so setup can create the primary team.
+3. Set `team_scope` to `enforce`.
+4. When the caller is signed out, continue with no `team_id`.
+5. When the host is not the CRM host, continue with no `team_id`. Do not read `current_team_id`. Do not select the primary team. Share no team navigation.
+6. On the CRM host, share team navigation. Read session `current_team_id`. Keep it when that team is open and the person holds a live role there. A missing, closed, paused, or unassigned id is dropped.
+7. When no id remains and the person has exactly one open team, store that id in the session and in `team_id`.
+8. When an id remains, set `team_id` and share the team name, slug, and live role. When none remains, share pending invitations addressed to the person's email.
 
-Subdomain mode treats the host as the full `domain` column, which is how the package stores `beta.acme.com` as its own tenant row. There is no separate parent-domain parse.
+Public form routes are not behind this middleware. Spec 002 resolves the tenant from the bare domain that was asked.
 
 ## Isolation outcomes
 
 | Situation | Result |
 | --- | --- |
-| Current tenant is set, caller holds a role there, row `tenant_id` matches | Allowed when the role's permissions allow the action |
-| Row belongs to another tenant, including a tenant the caller also belongs to but is not currently working in | 404 for a single record. The body does not include the other clan's name. Lists omit the row |
-| URL names another clan the caller belongs to | 404. Membership in the named clan does not make it current (FR-003). `scope_bindings` only checks that a child belongs to the parent parameter in the URL |
-| Caller has no role on the current tenant | 404 for tenant-owned records. Lists are empty |
-| No tenant context while any tenant exists | Empty reads, failed writes, no confirmation of a customer |
-| No tenants exist | Scope off |
-| Unknown host, or the host of a suspended or closed tenant | Empty context, same response shape |
-| Primary-host admin route while `tenant_host_primary` is absent | 404 (`auth.primary`) |
+| Working team is set, the caller holds a live role there, and the row's `team_id` matches | Allowed when that role may perform the action |
+| The row belongs to another team, including a team the caller also belongs to | 404 for a single record. Lists omit the row. The working-team label stays the team in the session. The switcher may list the other team by name because the caller belongs to it |
+| The caller does not belong to the team named by the URL | 404, and the body omits that team's name |
+| No working team while any team exists | Empty reads. Writes store nothing. The page does not confirm another team's address or name |
+| No teams exist | `team_scope` is `off` |
+| Non-CRM host | No `team_id`, no team navigation, same empty reads and writes |
+| Operator admin route for anyone except the operator email on the CRM host | 404. The body does not include the admin heading |
+| Closed team, caller holds a live owner role, and the URL names that team | The owner may see the kept records. The team is not a working team and is absent from the switcher |
+| Paused team | Absent from the switcher and cannot be the working team. Memberships and invitations stay |
 
-404 is required where a 403 would confirm that a foreign row or a customer host exists (spec FR-004, FR-023, FR-024). Handlers receive rows the policy has already kept inside the current tenant.
+404 is required where a 403 would confirm that another team's row exists (spec FR-004, FR-023, FR-026). Permission denial inside the working team returns 403. The primary team's close and pause return 403 with the reason, because the caller already works in that team.
 
-## Cache
+## Session
 
-The application cache store holds the entries. Production uses the database store. Keys use the prefix `tenant_resolution:` and a TTL of 3600 seconds unless `TENANT_CACHE_TTL` overrides it. Entries cover domain lookup, whether any tenant exists, and the primary tenant row. Create, suspend, reactivate, slug change, domain change, primary-mark change, and soft delete forget the affected keys. `tenancy:cache:clear` drops them. Caching can be turned off with `TENANT_CACHE_ENABLED=false`.
+| Key | Meaning |
+| --- | --- |
+| `current_team_id` | The open team the person is working in on the CRM host. |
+
+Actions that remember or forget this choice take `TeamMemory`. The HTTP session implements it. Tests use `Memory` so the same actions can run outside a request. `Session` cannot be constructed outside a request.
 
 ## Commands
 
-| Command | Behavior |
-| --- | --- |
-| `tenancy:info` | Prints the primary mark, cache, and active versus suspended counts |
-| `tenancy:cache:clear {--tenant=} {--all}` | Clears one domain or the resolution cache |
-| `tenancy:cache-fallback-status` | Reports whether the empty-table scope is active |
-
-A command that runs once per clan loops over active tenants, sets `laravel::context` for each one, and calls a plain function. The migration that creates a later tenant-owned table declares `tenant_id`.
+This feature adds no `tenancy:*` command and no resolution cache. Setup is the default seeder's `ensure_setup`, which seeds the catalog and the primary team. A later command that visits every open team sets `laravel::context` for each id and calls a plain function. The migration that creates a later team-owned table declares `team_id`.

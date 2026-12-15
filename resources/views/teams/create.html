@@ -1,0 +1,24 @@
+{% extends "layouts.app" %}
+
+{% block title %}Create a team · W3RD.io{% endblock %}
+
+{% block content %}
+    <main class="mx-auto w-full max-w-xl px-6 py-12">
+        <h1 class="text-3xl font-medium tracking-tight">Create a team</h1>
+        <p class="mt-3 text-mist">The team starts with no tenants. You become its owner.</p>
+        <form method="post" action="/teams" class="mt-8 flex flex-col gap-5">
+            {{ csrf_field() }}
+            <label class="flex flex-col gap-1 text-sm">
+                Display name
+                <input name="name" value="{{ old('name', '') }}" required class="border border-phosphor/30 bg-void px-3 py-2 text-ink">
+                {% if error("name") %}<span class="font-mono text-2xs text-phosphor">{{ error("name") }}</span>{% endif %}
+            </label>
+            <label class="flex flex-col gap-1 text-sm">
+                Short name
+                <input name="slug" value="{{ old('slug', '') }}" required class="border border-phosphor/30 bg-void px-3 py-2 text-ink">
+                {% if error("slug") %}<span class="font-mono text-2xs text-phosphor">{{ error("slug") }}</span>{% endif %}
+            </label>
+            <button type="submit" class="w-fit border border-phosphor/40 px-4 py-2 font-mono text-sm text-phosphor">Create team</button>
+        </form>
+    </main>
+{% endblock %}

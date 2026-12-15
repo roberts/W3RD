@@ -1,0 +1,38 @@
+{% extends "layouts.app" %}
+
+{% block title %}Settings · {{ team.name }}{% endblock %}
+
+{% block content %}
+    <main class="mx-auto w-full max-w-xl px-6 py-12">
+        <h1 class="text-3xl font-medium tracking-tight">Team settings</h1>
+        <form method="post" action="/teams/{{ team.slug }}" class="mt-8 flex flex-col gap-5">
+            {{ csrf_field() }}
+            <input type="hidden" name="_method" value="PATCH">
+            <label class="flex flex-col gap-1 text-sm">
+                Display name
+                <input name="name" value="{{ old('name', team.name) }}" required class="border border-phosphor/30 bg-void px-3 py-2">
+                {% if error("name") %}<span class="font-mono text-2xs text-phosphor">{{ error("name") }}</span>{% endif %}
+            </label>
+            <label class="flex flex-col gap-1 text-sm">
+                Short name
+                <input name="slug" value="{{ old('slug', team.slug) }}" required class="border border-phosphor/30 bg-void px-3 py-2">
+                {% if error("slug") %}<span class="font-mono text-2xs text-phosphor">{{ error("slug") }}</span>{% endif %}
+            </label>
+            <label class="flex flex-col gap-1 text-sm">
+                CRM address
+                <input name="address" value="{{ old('address', team.address) }}" class="border border-phosphor/30 bg-void px-3 py-2">
+                {% if error("address") %}<span class="font-mono text-2xs text-phosphor">{{ error("address") }}</span>{% endif %}
+            </label>
+            <p class="text-sm text-mist">The address is an admin field. Opening it does not choose the working team.</p>
+            <button type="submit" class="w-fit border border-phosphor/40 px-4 py-2 font-mono text-sm text-phosphor">Save team</button>
+        </form>
+        {% if not team.is_primary %}
+            <form method="post" action="/teams/{{ team.slug }}" class="mt-10">
+                {{ csrf_field() }}
+                <input type="hidden" name="_method" value="DELETE">
+                <button type="submit" class="font-mono text-2xs text-mist">Close team</button>
+                {% if error("team") %}<p class="mt-2 font-mono text-2xs text-phosphor">{{ error("team") }}</p>{% endif %}
+            </form>
+        {% endif %}
+    </main>
+{% endblock %}

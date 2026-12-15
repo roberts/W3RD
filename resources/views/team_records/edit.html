@@ -1,0 +1,33 @@
+{% extends "layouts.app" %}
+
+{% block title %}Edit {{ record.title }}{% endblock %}
+
+{% block content %}
+    <main class="mx-auto w-full max-w-xl px-6 py-12">
+        <h1 class="text-3xl font-medium tracking-tight">Edit record</h1>
+        <form method="post" action="/team-records/{{ record.id }}" class="mt-8 flex flex-col gap-5">
+            {{ csrf_field() }}
+            <input type="hidden" name="_method" value="PATCH">
+            <label class="flex flex-col gap-1 text-sm">
+                Title
+                <input name="title" value="{{ old('title', record.title) }}" required class="border border-phosphor/30 bg-void px-3 py-2">
+            </label>
+            <label class="flex flex-col gap-1 text-sm">
+                Body
+                <textarea name="body" class="border border-phosphor/30 bg-void px-3 py-2">{{ old('body', record.body) }}</textarea>
+            </label>
+            {% if tenants %}
+                <label class="flex flex-col gap-1 text-sm">
+                    Tenant
+                    <select name="tenant_id" class="border border-phosphor/30 bg-void px-3 py-2">
+                        <option value="">Team record</option>
+                        {% for tenant in tenants %}
+                            <option value="{{ tenant.id }}" {% if record.tenant_id == tenant.id %}selected{% endif %}>{{ tenant.name }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+            {% endif %}
+            <button type="submit" class="w-fit border border-phosphor/40 px-4 py-2 font-mono text-sm text-phosphor">Save record</button>
+        </form>
+    </main>
+{% endblock %}

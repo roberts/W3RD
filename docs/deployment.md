@@ -54,8 +54,9 @@ Production values are set by `.github/scripts/rollout.sh`. Secrets come from Sec
 | `TRUSTED_PROXIES` | `*` |
 | `LOG_CHANNEL` | `stderr` |
 | `SERVER_SHUTDOWN_TIMEOUT` | `8` |
+| `SERVER_IDLE_TIMEOUT` | `75` (framework default) |
 
-`APP_DEBUG=false` keeps error pages free of the route and the request. `SESSION_ENCRYPT=true` encrypts session rows in Postgres. `LOG_CHANNEL=stderr` is what Cloud Logging collects.
+`APP_DEBUG=false` keeps error pages free of the route and the request. `SESSION_ENCRYPT=true` encrypts session rows in Postgres. `LOG_CHANNEL=stderr` is what Cloud Logging collects. Laravel for Rust 0.3 closes a connection that sends no request for 75 seconds. Active requests, event streams, and upgraded connections stay open. Keep `SERVER_IDLE_TIMEOUT` above the proxy's upstream idle timeout, or set it to `0` to leave idle connections open. A CSRF mismatch is HTTP 403 with the response header `X-CSRF-Error: token-mismatch`.
 
 `TRUSTED_PROXIES` is required when `APP_ENV=production`. The application refuses to start without it. `*` trusts the proxy that called the container, which is Cloud Run. When a CDN is placed in front of Cloud Run, replace `*` with the proxy networks so the client address is the one before those hops. On a developer machine the variable stays empty, and forwarded headers are ignored.
 

@@ -1,0 +1,24 @@
+{% extends "layouts.app" %}
+
+{% block title %}Teams · W3RD.io{% endblock %}
+
+{% block content %}
+    <main class="mx-auto w-full max-w-xl px-6 py-12">
+        <div class="flex items-end justify-between gap-4">
+            <h1 class="text-3xl font-medium tracking-tight">Teams</h1>
+            <a href="/teams/create" class="font-mono text-2xs text-phosphor">Create a team</a>
+        </div>
+        {% if teams %}
+            <ul class="mt-8 border-y border-phosphor/20">
+                {% for team in teams %}
+                    <li class="flex items-baseline justify-between gap-4 border-b border-phosphor/15 py-4 last:border-b-0">
+                        <a href="/teams/{{ team.slug }}" class="text-lg text-ink">{{ team.name }}</a>
+                        <span class="font-mono text-2xs text-mist">{{ tenant_count }} tenants</span>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="mt-8 text-mist">Select a team before its information is shown.</p>
+        {% endif %}
+    </main>
+{% endblock %}

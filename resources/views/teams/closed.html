@@ -1,0 +1,32 @@
+{% extends "layouts.app" %}
+
+{% block title %}Closed · {{ team.name }}{% endblock %}
+
+{% block content %}
+    <main class="mx-auto w-full max-w-xl px-6 py-12">
+        <p class="font-mono text-2xs text-phosphor">Closed team</p>
+        <h1 class="mt-3 text-3xl font-medium tracking-tight">{{ team.name }}</h1>
+        <p class="mt-4 text-mist">Ordinary work has ended. The team, its tenants, its people, and its records stay stored.</p>
+        <h2 class="mt-10 font-mono text-2xs text-phosphor">People</h2>
+        <ul class="mt-3 border-y border-phosphor/20">
+            {% for person in people %}
+                <li class="flex justify-between gap-4 border-b border-phosphor/15 py-3 last:border-b-0">
+                    <span>{{ person.name }} <span class="text-mist">{{ person.email }}</span></span>
+                    <span class="font-mono text-2xs text-mist">{{ person.role_name }}</span>
+                </li>
+            {% endfor %}
+        </ul>
+        <h2 class="mt-10 font-mono text-2xs text-phosphor">Tenants</h2>
+        <ul class="mt-3 border-y border-phosphor/20">
+            {% for tenant in tenants %}
+                <li class="border-b border-phosphor/15 py-3 last:border-b-0">{{ tenant.name }}</li>
+            {% endfor %}
+        </ul>
+        <h2 class="mt-10 font-mono text-2xs text-phosphor">Records</h2>
+        <ul class="mt-3 border-y border-phosphor/20">
+            {% for record in records %}
+                <li class="border-b border-phosphor/15 py-3 last:border-b-0">{{ record.title }}</li>
+            {% endfor %}
+        </ul>
+    </main>
+{% endblock %}

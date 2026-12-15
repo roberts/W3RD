@@ -1,71 +1,91 @@
 # Contract: HTTP Resources
 
-Jinja templates under `resources/views/`. The UI rules are `docs/frontend.md`. Handlers under `src/http/handlers/` return a full view or an HTMX fragment and call the functions in `src/actions/tenancy.rs`. Guest auth pages stay the framework auth pages. These routes sit in the `web` group, in `src/routes/web.rs`, behind `resolve_tenant`.
+Jinja templates under `resources/views/`. The UI rules are `docs/frontend.md`. Handlers under `src/http/handlers/` return a full view or an HTMX fragment and call the functions in `src/actions/tenancy.rs`. Routes sit in the `web` group in `src/routes/web.rs`, behind `resolve_team`, except the welcome page, login, the X redirect and callback, and the public invitation link.
 
-Cross-tenant and missing rows return 404, and the body does not include the other clan's name. That includes a URL naming a clan the caller belongs to while another clan is current. Permission denial inside the current tenant returns 403. Guests on an authenticated route follow the framework login redirect. An unknown host and the host of an unavailable clan never reach these handlers with a customer context.
+A request for another team's record returns 404. When the caller does not belong to that team, the body omits its name. Permission denial inside the working team returns 403. Guests on an authenticated route redirect to `/login`. A non-CRM host reaches these handlers with no working team. Team navigation is omitted. The teams index says to select a team before its information is shown.
 
-Every signed-in page on a resolved tenant receives the current tenant `{ id, name, slug }`, the user's clan level (`owner`, `member`, or none), the focused client when one is selected, and the list of `{ id, name, slug }` for active tenants where the user holds a clan role or a client role. Unavailable clans are absent from that list. The list is how the switcher works on the primary host. The switcher posts with HTMX and swaps the page region that shows the current clan. A client switcher lists the clients that person may see and posts the focused `client_id`. The invitation list and the member list are HTMX swaps as well. The member list eager-loads each user, orders by a stable column, and does not include each person's other tenants or, for a client-only member, other clients.
+On the CRM host, a signed-in page with a working team includes the switcher: the live role and team name (`owner · North Wind`), a form that patches `/current-team`, and links for Team, Tenants, and Records. People is shown for owner and member. Invitations and Settings are shown for an owner. Approve a tenant is shown for an owner of the primary team. Admin is shown for the operator. The switcher lists every open team the person belongs to. The working identity is the role line, not the option list.
 
-## Clans
+Welcome copy stays `CRM run by W3RD Smith`. The welcome body says the product keeps every niche lead and every tenant in one place.
 
-Resource `tenants`. Product copy says clan. The route key is `slug`.
-
-| Action | Who | Result |
-| --- | --- | --- |
-| `index` | Signed-in user | Tenants where that user holds a clan role or a client role. Super admin on the primary host may open a separate admin index of every tenant. |
-| `create` / `store` | Signed-in user | In one transaction, inserts a customer tenant with `is_primary` false and `clan_type = team`, inserts the clan team, and assigns global role `owner` on that team. Sets `current_tenant_id` when the user was in none. Dispatches `TenantCreated`. Duplicate slug returns a validation error. A `founded` clan is not created on this route. |
-| `show` | `clan.view` in the current tenant | Name, slug, and domain. |
-| `edit` / `update` | `clan.update` | Changes `name`, `slug`, and `domain`. Slug and domain stay unique. Memberships stay on the same id. A slug or domain change forgets the affected resolution-cache keys. |
-| `destroy` | `clan.close`, and the caller is not closing the `is_primary` row | In one transaction, sets `suspended_at`, soft-deletes the clan team's and each client team's role and direct permission assignments, and soft-deletes pending invitations. The rows stay stored. Forgets `current_tenant_id` when it pointed here. Dispatches `TenantSuspended`. The clan disappears from the switcher, and its host resolves like an unknown host. |
-
-Switcher: `PUT` current tenant. Body is the target tenant id. The target must be active and the user must hold a role there. The session stores `current_tenant_id`. The next primary-host response shows only that tenant. Switching does not reveal the previous tenant's data.
-
-Leave: `DELETE` the current user's assignment. The action refuses when that user is the last owner. Their earlier tenant-owned rows stay. The same action is covered by a direct test.
-
-## Clients
-
-Resource `clients`, nested under the current tenant. Product copy says client.
+## Sign-in
 
 | Action | Who | Result |
 | --- | --- | --- |
-| `index` | A clan role, or any client role in this tenant | Clan roles see every open client. A person with only client roles sees the clients where they hold a role. Closed clients are omitted. |
-| `store` | `clan.update` | In one transaction, inserts the client, its `client_type` (`intern` by default, or `founding`), and its team. Duplicate slug inside the clan returns a validation error. No client role is copied onto the clan owner. |
-| `update` | `client.update` for that client, including a clan owner | Changes `name`, `slug`, and `client_type`. The team id stays the same. A `client_type` change does not rewrite `client_type_at_approval` on applications already approved. |
-| `destroy` | `client.close` for that client, including a clan owner | Sets `suspended_at`, soft-deletes that client team's assignments and direct grants, and soft-deletes its pending invitations. The rows stay stored. Other clients and the clan team stay. |
+| `GET /login` | Guest | Continue with X. No password field. |
+| `GET /auth/x/redirect` and `GET /auth/x/callback` | Guest | X is the only provider. An existing provider user signs in. A callback with session `invitation_id` and no matching provider user creates the account from the invitation email and redirects to that invitation. Any other callback redirects to `/login` and creates no account. A denied provider response redirects to `/login`. |
 
-Client focus: `PUT` the current client. The target must be open and visible to the caller. The session stores `current_client_id`. Switching clans clears a focused client that belongs to the previous clan.
+## Teams
+
+Resource `teams`. The route key is `slug`.
+
+| Action | Who | Result |
+| --- | --- | --- |
+| `GET /teams` | Signed in | The working team, or the empty-state sentence when none is selected. |
+| `GET /teams/create` and `POST /teams` | Signed in, after the role catalog exists | Inserts an ordinary team with `is_primary` false and no tenants, and assigns `owner`. Remembers it when the person was working in none. Duplicate slug is a validation error. Display names may repeat. |
+| `GET /teams/{team}` | A live role on that team, and it is the working team | Team page. A closed team shows kept people, tenants, and records to an owner. |
+| `GET /teams/{team}/edit` and `PATCH /teams/{team}` | Owner of the working team | Changes name, slug, and address. Slug and address stay unique. Memberships stay on the same id. Saving the address leaves `current_team_id` unchanged. |
+| `DELETE /teams/{team}` | Owner of the working team | Sets `deleted_at` and soft-deletes pending invitations. Membership rows stay. The primary team returns 403: "The primary team stays open." |
+
+`PATCH /current-team` stores `current_team_id` for an open team where the person holds a role. A closed or paused team is refused.
+
+`POST /membership-departures` leaves the working team. The last owner receives a field error. Information they added stays with the team.
+
+## Tenants
+
+Resource `tenants`. The route key is `slug`, unique with `team_id`.
+
+| Action | Who | Result |
+| --- | --- | --- |
+| `GET /tenants` and `GET /tenants/{tenant}` | Any live role on the working team | Every open tenant of that team. A closed tenant is omitted from ordinary work. |
+| `GET /tenants/{tenant}/edit` and `PATCH /tenants/{tenant}` | Owner of the working team | Changes name, slug, type, one bare domain, and the two form-choice JSON values. A `www` name, a scheme, a path, or a port is a validation error and is not stored. A duplicate domain is a validation error. Several tenants may leave domain empty. |
+| `DELETE /tenants/{tenant}` | Owner of the working team | Sets that tenant's `deleted_at`. The team, its memberships, and its other tenants stay. |
+| `GET /tenant-approvals/create` and `POST /tenant-approvals` | Owner of the open primary team, on the CRM host | Inserts a tenant on the chosen team. The admin gains no role there. A team owner, member, or intern receives 403. |
+
+`finish_member_join` and `finish_founding_join` are actions, not routes. Spec 002 calls them after approval.
+
+## Working records
+
+| Action | Who | Result |
+| --- | --- | --- |
+| `GET /team-records` and `GET /team-records/{record}` | Any live role on the working team | Records for that team. |
+| `POST /team-records` | Owner or member | Dispatches `StoreWorkingNote`. The sync worker writes the row with the inherited `team_id`. With no working team the job is still dispatched and writes nothing, and the response asks the person to select a team. |
+| `PATCH /team-records/{record}` | Owner or member of that working team | Updates title and body. An intern receives 403. |
 
 ## Memberships
 
-Resource `memberships`, nested under the current tenant for clan roles and under a client for client roles. A membership is one `model_has_roles` row.
+A membership is one live `model_has_roles` row. The route parameter is `{user}` because `User` binds by that parameter name. The signed-in user comes from the session.
 
 | Action | Who | Result |
 | --- | --- | --- |
-| `index` | `membership.view` or `client-membership.view` | Name and email of users with a role on that team, plus each user's level. The query eager-loads the user and uses a stable `ORDER BY`. Other tenants and other clients are omitted for a client-only caller. |
-| `update` | `membership.promote` or `client-membership.promote` | `sync_roles` to the target level for this team. Clan targets are `owner`, `member`, and `intern`. Refused when the change would leave the clan team with zero owners. A client team may be left with no `client-owner`. |
-| `destroy` | `membership.remove` or `client-membership.remove` | Soft-deletes that user's assignment for this team. The row stays stored. Refused for the last clan owner. The user's next request cannot read that team. |
+| `GET /memberships` | Owner or member of the working team | Names and emails, and each role. An intern receives 403. |
+| `PATCH /memberships/{user}` | Owner | Changes the role along the allowed path. The last owner cannot be demoted. Other paths return a field error. |
+| `DELETE /memberships/{user}` | Owner | Sets `deleted_at` on the live assignment. The row stays. The last owner is refused. The person's next view of that team is 404. |
+
+The roster fragment is `#roster` and is replaced with `outerHTML`. An HTMX request receives the fragment. A normal request redirects back to the roster.
 
 ## Invitations
 
 | Action | Who | Result |
 | --- | --- | --- |
-| `index` | `invitation.view` | Pending invitations for the current tenant. |
-| `store` | `membership.invite` or `client-membership.invite` | One pending invitation for the email and the clan team, or for the email and one client team. `role_name` is `member` or `intern` for a clan invitation and `client-owner` or `client-member` for a client invitation. `expires_at` is `laravel::now()` plus 7 days. Mail is queued. The HTTP response is the same whether the email already has an account. The message names this clan and the inviter, and the client when the invitation is for a client. |
-| `destroy` | `invitation.revoke` | Sets `revoked_at`. |
-| Accept `store` | The invited email, signed in or after creating an account | In one transaction, assigns `role_name` on the invitation's team when the invitation is pending and sets `accepted_at`. Keeps the current tenant when the user already has one. Otherwise sets `current_tenant_id` to this tenant and, for a client invitation, `current_client_id` to that client. Expired, revoked, accepted, or unavailable invitations fail. Expiry is seven days, and tests move the clock with `app.travel`. |
+| `GET /invitations` | Owner of the working team | Pending invitations for that team. |
+| `POST /invitations` | Owner | One pending invitation for the email and team. `role_name` is `member` or `intern`. `expires_at` is seven days. Mail is queued. The response is the same whether the email already has an account. A second invite while one is pending is refused. After revoke or expiry, a new row is created. |
+| `DELETE /invitations/{invitation}` | Owner | Sets `deleted_at`. |
+| `GET /invitations/{invitation}` | Holder of the link | Shows the offer. Does not require the working team. |
+| `POST /invitation-acceptances/{invitation}` | Signed-in person | Assigns the offered role when the invitation is pending and the team is open. Leaves an existing owner or member in place. Keeps the working team when the person already has one. Otherwise remembers the joined team. A closed team, a revoked invitation, or an expired invitation returns a field error on `invitation`. |
 
-## Super-admin tenant administration
+The invitation list fragment swaps `#invitations`.
 
-Routes use `resolve_tenant`, authentication, the super-admin email check, and `auth.primary`. `auth.primary` allows the request when `tenant_host_primary` is set. Anyone else receives 404, and the body does not confirm that the operator actions exist. `Registrar::before` may allow only `tenant.manage` for this email on that host.
+## Operator team records
+
+These routes use `authorize_operator`. Everyone else receives 404, including a signed-in owner of another team. The body does not include the admin heading.
 
 | Action | Result |
 | --- | --- |
-| List and show any tenant | Includes suspended rows. This query reads the `tenants` table. |
-| Suspend / reactivate | Sets or clears `suspended_at` on a customer row. The primary row is refused. Suspend leaves existing role assignments in place and drops the clan from the switcher until reactivation. Reactivate dispatches `TenantReactivated` and does not recreate assignments an owner close already removed. |
-| Soft delete | Refused for the `is_primary` row. Other rows are soft-deleted (`deleted_at` set, row kept) and dispatch `TenantDeleted` |
+| `GET /admin/teams` and `GET /admin/teams/{team}` | Team records. Membership and tenant working records stay hidden unless the operator already belongs to that team. |
+| `POST /admin/teams/{team}/suspension` | Sets `suspended_at`. The primary team is a field error. Memberships and invitations stay. |
+| `DELETE /admin/teams/{team}/suspension` | Clears `suspended_at` and leaves `deleted_at` in place. |
 
-These screens do not list another tenant's invitations or future customer records unless the operator switches into a tenant where they hold a role.
+## Outside this feature
 
-## Events the UI does not call
-
-`TenantResolved` fires from middleware. Listeners must tolerate running on every matched request. No listener in this feature may copy customer rows across tenants.
+Spec 002 owns the public form, the application approval screen, the join page, and the X round-trip that resumes a join offer. Those routes must not use `resolve_team` to choose a team. An invitation join uses the accept rules above. An application join uses `finish_member_join` or `finish_founding_join` and does not treat the invitation role as a tenant type.

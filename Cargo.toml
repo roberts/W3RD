@@ -10,10 +10,11 @@ publish = false
 name = "app"
 
 [dependencies]
-laravel-rust = { version = "0.2", features = ["database-postgres"] }
+laravel-rust = { version = "0.3", features = ["database-postgres"] }
 mimalloc = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+spatie-laravel-permission = { version = "0.1.5", default-features = false }
 thiserror = "2"
 tokio = { version = "1", features = ["fs", "io-util", "macros"] }
 tracing = "0.1"

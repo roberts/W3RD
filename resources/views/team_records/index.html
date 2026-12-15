@@ -1,0 +1,25 @@
+{% extends "layouts.app" %}
+
+{% block title %}Records · W3RD.io{% endblock %}
+
+{% block content %}
+    <main class="mx-auto w-full max-w-xl px-6 py-12">
+        <div class="flex items-end justify-between gap-4">
+            <h1 class="text-3xl font-medium tracking-tight">Records</h1>
+            {% if role_name == "owner" or role_name == "member" %}
+                <a href="/team-records/create" class="font-mono text-2xs text-phosphor">Keep a record</a>
+            {% endif %}
+        </div>
+        {% if records %}
+            <ul class="mt-8 border-y border-phosphor/20">
+                {% for record in records %}
+                    <li class="border-b border-phosphor/15 py-4 last:border-b-0">
+                        <a href="/team-records/{{ record.id }}" class="text-ink">{{ record.title }}</a>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p class="mt-8 text-mist">No records for this team.</p>
+        {% endif %}
+    </main>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "layouts.app" %}
+
+{% block title %}Invitations · W3RD.io{% endblock %}
+
+{% block content %}
+    <main class="mx-auto w-full max-w-xl px-6 py-12">
+        <h1 class="text-3xl font-medium tracking-tight">Invitations</h1>
+        <form method="post" action="/invitations" hx-post="/invitations" hx-target="#invitations" hx-swap="innerHTML" class="mt-8 flex flex-col gap-5">
+            {{ csrf_field() }}
+            <label class="flex flex-col gap-1 text-sm">
+                Email
+                <input name="email" type="email" value="{{ old('email', '') }}" required class="border border-phosphor/30 bg-void px-3 py-2">
+                {% if error("email") %}<span class="font-mono text-2xs text-phosphor">{{ error("email") }}</span>{% endif %}
+            </label>
+            <label class="flex flex-col gap-1 text-sm">
+                Role
+                <select name="role_name" class="border border-phosphor/30 bg-void px-3 py-2">
+                    <option value="member">member</option>
+                    <option value="intern">intern</option>
+                </select>
+            </label>
+            <button type="submit" class="w-fit border border-phosphor/40 px-4 py-2 font-mono text-sm text-phosphor">Send invitation</button>
+        </form>
+        <div id="invitations" class="mt-8">
+            {% include "invitations.list" %}
+        </div>
+    </main>
+{% endblock %}

@@ -41,7 +41,9 @@ Production values are set by `.github/scripts/rollout.sh`. Secrets come from Sec
 | `APP_ENV` | `production` |
 | `APP_DEBUG` | `false` |
 | `APP_NAME` | `W3RD` |
-| `APP_URL` | the public `https://` origin |
+| `APP_URL` | `https://w3rd.io` |
+| `MAIL_FROM_ADDRESS` | `smith@W3RD.io` |
+| `MAIL_FROM_NAME` | `W3RD Smith` |
 | `APP_KEY` | Secret Manager `w3rd-app-key` |
 | `DATABASE_URL` | Secret Manager `w3rd-database-url` |
 | `DB_CONNECTION` | `postgres` |
@@ -61,6 +63,16 @@ Production values are set by `.github/scripts/rollout.sh`. Secrets come from Sec
 `TRUSTED_PROXIES` is required when `APP_ENV=production`. The application refuses to start without it. `*` trusts the proxy that called the container, which is Cloud Run. When a CDN is placed in front of Cloud Run, replace `*` with the proxy networks so the client address is the one before those hops. On a developer machine the variable stays empty, and forwarded headers are ignored.
 
 The web service allows unauthenticated requests so the public landing page loads. It uses at most 2 instances, 1 CPU, 512Mi of memory, and concurrency 80. The worker pool runs 1 instance. With `DB_MAX_CONNECTIONS=5`, the ceiling is 2 web instances, 1 worker, and 1 migrate task: 20 connections, under a Cloud SQL `max_connections` of 100.
+
+## Several public hosts
+
+Spec 003 serves `w3rd.io`, `foid.farm`, and `tax.farm` from this one Cloud Run service. `w3rd.io` is the CRM host (`CRM_HOST`). The farms are team admin hosts stored on those teams. The application reads the request `Host` and does not need a second service, image, or database. This section is the production layout for that spec. It is not applied until the spec is accepted and the load balancer below is created.
+
+Use one global external Application Load Balancer in front of service `w3rd`. Google recommends that for production custom domains. Cloud Run domain mapping remains Preview and is not the path for these apex names. One serverless NEG in `us-central1` points at the service. One URL map sends every host to that backend. The load balancer preserves the `Host` header.
+
+TLS is one Google-managed certificate that lists `w3rd.io`, `foid.farm`, and `tax.farm`. Reserve one global static address and point each apex at it with `A` and `AAAA` records. An apex is not a CNAME. The certificate stays provisioning until those records point at the load balancer, often about 15 minutes and at most about 24 hours. Redirect `www` to the bare host at the load balancer so the application only sees the bare host. If a domain publishes a CAA record, allow `pki.goog`.
+
+After the certificate is active, set the Cloud Run service ingress to internal and cloud load balancing so the `*.run.app` address is not a second public door. Keep `TRUSTED_PROXIES=*`. Set `CRM_HOST` to `w3rd.io`. `APP_URL` stays the `https://w3rd.io` origin. Every message is sent as W3RD Smith at `smith@W3RD.io`. DNS for `w3rd.io` must authorize that sender. A link for `foid.farm` or `tax.farm`, or for a child team that farm approved, uses that farm. A link for any other team uses `w3rd.io`. `GCP_APP_URL` in the rollout is the `w3rd.io` origin.
 
 ## One-time project setup
 

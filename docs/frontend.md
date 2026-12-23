@@ -36,7 +36,7 @@ Same-origin HTMX requests send the session cookie, so CSRF travels with the form
 
 ## Outside this repository
 
-Public acquisition sites are separate Astro, HTMX, and Alpine.js repositories. They call this application as untrusted clients. A cross-origin HTML fragment surface needs its own specification.
+Most public acquisition sites are separate Astro, HTMX, and Alpine.js repositories. They call this application as untrusted clients. The cross-origin HTML fragment for those sites is specified in `specs/002-applications`. `w3rd.io`, `foid.farm`, and `tax.farm` are served from this repository. The farm landing page, the login page, the account, the admin, and the launch form are ordinary pages in this application, specified in `specs/003-admin`.
 
 ## Check the work
 

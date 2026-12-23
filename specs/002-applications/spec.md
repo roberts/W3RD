@@ -8,6 +8,8 @@
 
 **Status**: Accepted
 
+Spec 003 is the later specification for the project tenant type, the shelved decision, teams this product serves directly, open enrollment, and the signed-in launch form. The public niche form in this document stays the form for an external AHA site. Where the two differ, spec 003 applies.
+
 **Input**: User description: "Application flow for niche sites, approval by the team owner, then registration with X on a page for that team and tenant. Password sign-in and public registration stay off. Messaging, project management, and gigs come after this MVP. A person may apply to other teams and belong to more than one gamification-based project-management group."
 
 ## Project scope
@@ -45,8 +47,8 @@ A visitor on a niche site can apply to the tenant whose bare domain that site us
 - Lead scores, calendars, and automatic follow-up of an unfinished application.
 - Game opponents, chat, social feeds, billing, and sign-in with any provider other than X.
 - A public directory of teams, and any group whose members come from more than one team.
-- Approving an application as a project that does not require registration. The tenant type is reserved. This specification does not add that membership or that project.
-- Any application form other than the niche form. File uploads and further social handles wait for the specification that adds that form.
+- Approving an application as a project that does not require registration. The tenant type is reserved here. Spec 003 specifies that outcome.
+- Any application form other than the niche form. Spec 003 specifies the signed-in launch form for a farm this product serves. File uploads and further social handles still wait.
 - A different public sentence for each tenant, and a way for the visitor to tell a close from a pause.
 - Pausing one tenant while its team stays open. Unavailable remains the team pause from spec 001.
 - More than one public address on a tenant, and storing a `www` name. The public website redirects `www` to the bare domain.
@@ -58,7 +60,7 @@ A visitor on a niche site can apply to the tenant whose bare domain that site us
 
 ### Constraints
 
-- Niche sites live in other repositories. This product does not host those sites. Each niche site redirects `www` to its bare domain before it asks this product for a form.
+- External niche sites live in other repositories. This specification does not host those sites. Each of those sites redirects `www` to its bare domain before it asks this product for a form. Spec 003 hosts `foid.farm` and `tax.farm` in this product, and those two are not external niche sites.
 - The niche page asks this product for the form area when the visitor opens the page. A saved copy of the page does not keep an old form.
 - The form a niche site shows is the form this product just sent, including the hidden proof that it issued that form for that tenant. The form area updates in place.
 - The join page is on this product, shows the team's name and mark, and is where sign-in with X starts and finishes.

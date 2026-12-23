@@ -10,6 +10,8 @@
 
 **Input**: User description: "Feature Specification: Single-Database Multi-Tenancy"
 
+Spec 003 is the later specification for admin hosts, open enrollment, intern access to the admin, and launch applications. This document still describes the tenancy that was specified here. Where the two differ, spec 003 applies: an admin host selects that one team, a team's CRM address still does not, an unknown host still selects no team, and an intern does not open `/admin`.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Create a team and keep its information private (Priority: P1)

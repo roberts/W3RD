@@ -1,6 +1,6 @@
 # Implementation Plan: Admin
 
-**Branch**: `003-admin` | **Date**: 2026-12-22 | **Spec**: [spec.md](spec.md)
+**Branch**: `003-admin` | **Date**: 2026-12-23 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `/specs/003-admin/spec.md`
 
@@ -8,11 +8,11 @@
 
 ## Summary
 
-`w3rd.io` stays the CRM host and can manage every team a person belongs to. `foid.farm` and `tax.farm` are the first farm admin hosts, stored on the team rather than hardcoded. A farm host administers that farm and the child teams created when that farm approves a launch application. An unknown host, a team's CRM address, and a tenant's bare domain still select no team.
+`w3rd.io` stays the CRM host. A session there is limited to W3RD frens. The superadmin on that host can manage every team. `foid.farm` and `fee.farm` are the hosts for Foid Farm and Fee Farm, stored on the team rather than hardcoded. A farm host administers that farm and the child teams created when that farm approves a launch application. An unknown host, a team's CRM address, and a tenant's bare domain still select no team.
 
-Signed-in members and owners use `/admin`. Interns use `/account` and, on an open farm, `/apply`. Applications, tenants, projects, records, people, and invitations move under `/admin`. Account stays at `/account`. Working-team settings are `/admin/team`. The operator list stays `/admin/teams`.
+The team role is director. The directors of a team are its Bored of Directors. Every team has a required `chairman_id`. `cmo_id` is optional and empty means the chairman holds it. W3RD Smith is the CEO of every team and is not a user. Signed-in members and directors use `/admin` for the team they are working in. An intern of that working team uses `/account` and, on an open farm, `/apply`. An intern role on a farm does not block a child team where they are a director. Everyone can open `/`, which is the homepage, and the role redirect runs only when X sign-in finishes. Applications, tenants, projects, records, people, and invitations move under `/admin`. Account stays at `/account`. Working-team settings are `/admin/team`. The superadmin list stays `/admin/teams`. On `w3rd.io`, while the working team is W3RD frens, `/admin` is that team's dashboard: KPI tracking, and the projects, approvals, and other human-in-the-loop items its directors and members still have to finish. A farm's `/admin` stays that farm's own team admin. `tenants.priority` stays the later agents' token weight.
 
-Open enrollment is its own column. A launch form asks for a display name, a globally unique short name, and a pitch. Approval creates one founded, invite-only team and sends no join message. A project-type niche approval creates one project and no user. Shelve is a status. Receipts and the 4:20pm US Eastern owner summary are sent as W3RD Smith at `smith@W3RD.io`. External AHA sites keep the spec 002 public form on `w3rd.io`.
+Open enrollment is its own column. A launch form asks for a display name, a globally unique short name, and a pitch. Approval creates one founded, invite-only team, makes the applicant its chairman and a director, and sends no join message. A second team waits until that child team is closed. The source team is derived from `source_tenant_id` or, when that is empty, from W3RD frens. A project-type niche approval creates one project and no user, including when the starting project short name is taken. Shelve is a status and stays on `/admin`. The daily mail is only the still-submitted rows from the 24-hour window. A niche receipt names the tenant. A launch receipt names the farm. Both are sent as W3RD Smith at `smith@W3RD.io`. An admin host and a tenant domain cannot share a hostname. `tenants.priority` is 1 to 100, default 10, and only a director of W3RD frens edits it. `users.username` follows the X handle. External AHA sites keep the spec 002 public form on `w3rd.io`.
 
 [spec.md](spec.md) is the behavior. Spec 001 and spec 002 stay in force where this spec does not name a change. This plan does not implement the feature. Spec 003 is still Draft.
 
@@ -42,9 +42,9 @@ Open enrollment is its own column. A launch form asks for a display name, a glob
 
 | Principle | Result |
 | --- | --- |
-| I. Spec Before Implementation | Pass for this plan. The plan cites `specs/003-admin/`. Implementation waits until the spec is no longer Draft and the owner has accepted it. |
-| II. Owner Approval Gate | Pass. This command stops at design documents. |
-| III. Team Privacy | Pass with the exception in Complexity Tracking. A farm host lists only that farm and its child teams. A refusal omits the other team's name. `w3rd.io` still limits a person to teams they belong to. |
+| I. Spec Before Implementation | Pass for this plan. The plan cites `specs/003-admin/`. Implementation waits until the spec is no longer Draft and the repository owner has accepted it. |
+| II. Owner Approval Gate | Pass. This command stops at design documents. The repository owner is not a team director. |
+| III. Team Privacy | Pass with the exceptions in Complexity Tracking. A farm host lists only that farm and its child teams. A refusal omits the other team's name. On `w3rd.io`, a W3RD frens session manages the open teams that person belongs to. The superadmin on that host can open every team without a membership. |
 | IV. Root-Anchored Application | Pass. Routes, handlers, models, migrations, and tests stay in the root application. |
 | V. Contract Workspaces | Not touched. No chain code. |
 | VI. Tests Prove Behavior | Pass. Quickstart names the feature tests. |
@@ -101,7 +101,11 @@ src/mail/application_summary.rs
 src/mail/email_verification.rs
 src/console/summarize_applications.rs
 src/routes/web.rs
-database/migrations/0001_01_01_000013_* through 000018_*
+database/migrations/0001_01_01_000000_create_users_table.rs   # username
+database/migrations/0001_01_01_000003_create_teams_table.rs   # chairman_id, cmo_id, enrollment, admin_host, login_blurb
+database/migrations/0001_01_01_000008_create_tenants_table.rs # priority, primary_tenant_id, launch_tenant_id
+database/migrations/0001_01_01_000009_add_team_source_tenant.rs # partial unique (chairman_id, source_tenant_id)
+database/migrations/0001_01_01_000013_* through 000018_* # applications, projects, records, summaries, verifications
 resources/views/admin/
 resources/views/account/
 resources/views/farms/
@@ -117,10 +121,11 @@ tests/application_summaries.rs
 
 Existing application, tenant, record, membership, and invitation handlers stay. Their routes move under `/admin`. Public form handlers stay on `/forms` and gain a CRM-host check.
 
-**Structure Decision**: Single root Laravel Rust application. CRM and farm screens extend `layouts.app`. The public niche fragment stays out of that layout. Farms are rows, not modules. `foid.farm` and `tax.farm` are not string literals in application code.
+**Structure Decision**: Single root Laravel Rust application. CRM and farm screens extend `layouts.app`. The public niche fragment stays out of that layout. Farms are rows, not modules. `foid.farm` and `fee.farm` are not string literals in application code.
 
 ## Complexity Tracking
 
 | Violation | Why Needed | Simpler Alternative Rejected Because |
 | --- | --- | --- |
-| Constitution III says any role on the working team can view that team's tenants. Spec 003 sends an intern away from `/admin`, so an intern does not see tenants, applications, projects, or records. | The owner decided intern work is `/account` and, on a farm, `/apply`. Open enrollment would otherwise show the farm's admin to every new X account. | A read-only intern admin was the spec 003 draft and was closed when the intern landing became `/account` only. Restoring it would put every open-enrollment account into the review screens. |
+| Constitution III says any role on the working team can view that team's tenants. Spec 003 sends an intern away from `/admin`, so an intern does not see tenants, applications, projects, or records. | The repository owner decided intern work is `/account` and, on a farm, `/apply`. Open enrollment would otherwise show the farm's admin to every new X account. | A read-only intern admin was the spec 003 draft and was closed when the intern landing became `/account` only. Restoring it would put every open-enrollment account into the review screens. |
+| Constitution III requires a role on a team before that team's information can be viewed. The superadmin on `w3rd.io` can open and manage any team without a role on it. | One prepared account, recognized by the X account id that first verified as `drewroberts`, has to reach every team from the CRM. On a farm host that same user is limited to teams they belong to. Other directors of W3RD frens are not superadmins. | Requiring a membership on every team would put the superadmin onto farms and child teams they do not administer, and treating every W3RD frens director as a superadmin would widen the seat past the one linked X account. |

@@ -1,25 +1,52 @@
 # Data Model: Admin
 
-One Postgres database. New columns are forward migrations starting at `0001_01_01_000013`. Shipped create-table migrations are not edited. Enums are Rust enums stored as text. Closures use the soft-delete column the parent already uses, or `projects.deleted_at`.
+One Postgres database. Nothing in this feature is shipped, so the create migrations are edited in place. Enums are Rust enums stored as text. Closures use the soft-delete column the parent already uses, or `projects.deleted_at`.
 
-## Teams
+| Migration | Change |
+| --- | --- |
+| `000000` users | Add nullable unique `username`. |
+| `000003` teams | Replace `founded_by_user_id` with required `chairman_id`. Add nullable `cmo_id`, `enrollment`, `admin_host`, and `login_blurb`. |
+| `000008` tenants | Add required `priority` integer, default 10. After the tenants table exists, add nullable `teams.primary_tenant_id` and nullable `teams.launch_tenant_id`. |
+| `000009` | The unique pair is a partial unique index on `(chairman_id, source_tenant_id)` where `deleted_at` is null. There is no later `000019`. |
 
-Existing columns stay. Add:
+Application, project, summary, and verification columns stay forward migrations after `000012`.
+
+## Users
 
 | Column | Rule |
 | --- | --- |
+| `username` | Nullable, unique, lowercase, no `@`. Empty until `provider_id` is stored. Then it is the X handle. The next X sign-in replaces it. `name` stays the editable display name. |
+
+The superadmin is the user whose `provider_id` is the X account that first signed in as `drewroberts`. A later handle change updates `username` and does not move that seat.
+
+## Teams
+
+The stored role name is `director`. Spec 001's `owner` role is that role.
+
+| Column | Rule |
+| --- | --- |
+| `name`, `slug` | W3RD frens uses `w3rd-frens`. Foid Farm uses `foid-farm`. Fee Farm uses `fee-farm`. |
+| `chairman_id` | Required foreign key to `users`. The user is a director of this team. Replaces `founded_by_user_id`. Deleting that user is refused. |
+| `cmo_id` | Nullable foreign key to `users`. The user is a member or director of this team. Null means the chairman holds the seat. Removing the person sets null. |
 | `enrollment` | `invite_only` or `open`. Default `invite_only`. Independent of `team_type`. |
-| `admin_host` | Nullable bare hostname, unique. Not `CRM_HOST`, not any `tenants.domain`, not another team's host. A `www` prefix, scheme, or path is refused. |
-| `login_blurb` | Nullable text. Shown for the primary team on CRM `/login`, and for a farm on `/` and `/login`. |
-| `launch_tenant_id` | Nullable foreign key to `tenants`, unique. The tenant belongs to this team and has no public domain. |
+| `admin_host` | Nullable bare hostname, unique. Not `CRM_HOST`, not any `tenants.domain`, not another team's host. A `www` prefix, scheme, or path is refused. A tenant domain that equals an admin host or `CRM_HOST` is refused too. Foid Farm is `foid.farm`. Fee Farm is `fee.farm`. |
+| `login_blurb` | Nullable text. Shown for W3RD frens on CRM `/login`, and for a farm on `/` and `/login`. |
+| `launch_tenant_id` | Nullable foreign key to `tenants`, unique. The tenant belongs to this team and has no public domain. Added in `000008` because it references tenants. |
+| `primary_tenant_id` | Nullable foreign key to `tenants`. The tenant belongs to this team and has a public domain. Closing it clears the pointer. Added in `000008`. |
 
 `team_type` stays `ordinary` or `founded`.
 
-A farm is a team with `admin_host` set. A child team is a team whose `source_tenant_id` points at a tenant of a farm. A child team's `enrollment` stays `invite_only`, and its `admin_host` and `login_blurb` stay empty. Its owner may change `name`, `slug`, and `address` under the spec 001 rules. `slug` stays unique across teams. `address` stays unique and still does not select a team.
+A farm is a team with `admin_host` set. A child team is a team whose `source_tenant_id` points at a tenant of a farm. A child team's `enrollment` stays `invite_only`, and its `admin_host` and `login_blurb` stay empty. Its director may change `name`, `slug`, and `address` under the spec 001 rules. `slug` stays unique across teams. `address` stays unique and still does not select a team.
+
+There is no `source_team_id`. The source team is the team that owns `source_tenant_id` when that column is set. Otherwise it is W3RD frens, and W3RD frens itself has none. Foid Farm and Fee Farm therefore source to W3RD frens. A launched child sources to its farm.
 
 ## Tenants
 
 `tenant_type` gains `project` beside `member` and `founding`. The launch tenant is `founding` and its `domain` is null. External AHA tenants keep `domain` and the optional `github_repo` slug. There is no column for apex versus external repository.
+
+| Column | Rule |
+| --- | --- |
+| `priority` | Integer 1 through 100, required, default 10. Only a director of W3RD frens may change it. Other teams do not see it. |
 
 ## Applications
 
@@ -45,8 +72,9 @@ Existing niche columns stay. Changes:
 
 - One `submitted` or `shelved` launch row per `user_id` and launch tenant.
 - The other farm is a different tenant, so it may have its own waiting row.
-- Approval inserts one team (`founded`, `invite_only`, no admin host), sets `source_tenant_id`, `founded_by_user_id`, `joined_at`, and status `joined`.
-- A second approval for the same user and launch tenant does not insert a second team.
+- Approval inserts one team (`founded`, `invite_only`, no admin host), sets `source_tenant_id`, `chairman_id` to the applicant, the director role, `joined_at`, and status `joined`. `cmo_id` stays null.
+- A second approval for the same user and launch tenant does not insert a second team while that child team is open or paused.
+- After that child team is closed, a new approval may insert another team. The closed row stays. The partial unique index on `(chairman_id, source_tenant_id)` allows that insert. Public founding in spec 002 still refuses a second team in the action when one already exists, including a closed one. Launch approval is the path that may insert after close.
 - Decline sets `declined` and does not insert a team.
 
 ### Niche rules
@@ -62,13 +90,13 @@ Existing niche columns stay. Changes:
 | `team_id` | Required. |
 | `project_type` | `external` in this feature. |
 | `name` | Required. |
-| `slug` | Required, unique on the team. The URL uses the id. |
+| `slug` | Required, unique on the team. The URL uses the id. Approval starts from the applicant name, trimmed and lowercased. A collision stores `{slug}-{id}` after insert and still marks the application accepted. A director save of a taken short name is a field error. |
 | `status` | `active`, `paused`, or `delivered`. |
 | `tenant_id` | Nullable, must belong to the team. |
 | `application_id` | Nullable, unique. |
 | `contact_name`, `contact_email` | Required for `external`. |
 | `github_repo` | Nullable `owner/name`, through the existing normalizer. |
-| `description`, `constitution`, `mvp_requirements` | Text. Empty until the owner writes them. A niche brief copies into `description` only. |
+| `description`, `constitution`, `mvp_requirements` | Text. Empty until the director writes them. A niche brief copies into `description` only. |
 | `target_on` | Nullable date. |
 | `opened_at`, `delivered_at` | `delivered_at` is set when status becomes `delivered` and cleared when it leaves `delivered`. |
 | `opened_by_user_id` | `i64`, no user relation. |
@@ -88,7 +116,7 @@ Add nullable `project_id`, foreign key to `projects`, restricted on delete. The 
 | `sent_on` | The Eastern date of the summary. |
 | Unique `(team_id, sent_on)` | A second send for that date does not insert. |
 
-No row is written when the team has nothing waiting, when the team is paused or closed, or when the run is before 16:20 Eastern.
+No row is written when the team has nothing still `submitted` inside the window, when the team is paused or closed, or when the run is before 16:20 Eastern. Shelved rows and older `submitted` rows stay on `/admin` and do not create a ledger row by themselves.
 
 ## Email verifications
 

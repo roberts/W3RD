@@ -10,11 +10,13 @@ The farm is open when `deleted_at` and `suspended_at` are empty and `enrollment`
 | --- | --- |
 | Email present, no user for that X account | Create the user with that email and the X display name. Add the intern role on the farm. Go to `/account`. |
 | Email present, user exists, no role on the farm | Add the intern role. Do not change another team's roles. |
-| Email present, already member or owner of the farm | Do not change the role. Go to `/admin`. |
+| Email present, already member or director of the farm | Do not change the role. Go to `/admin`. |
 | No email | Create nothing. Redirect to `/apply/email`. |
-| Farm paused or closed | Create no intern role. |
+| Farm paused or closed, no role | Create no user and no intern role. Show `/`. |
+| Farm paused or closed, already a member or director | Do not change the role. The sign-in landing goes to `/admin`. |
+| Farm paused or closed, already an intern | Do not add a role. The sign-in landing goes to `/account`. |
 
-A second sign-in does not insert a second user or a second role. `w3rd.io` still creates a user only for an invitation, a join, an existing X account, or the operator link.
+A second sign-in does not insert a second user or a second role. `w3rd.io` creates a session only for a director, member, or intern of W3RD frens, for an invitation to W3RD frens, or for the superadmin link. A join for a team with no farm host may finish and does not leave a CRM session.
 
 ## Email verification
 
@@ -32,7 +34,7 @@ No user exists before a live link is completed.
 
 ## Apply
 
-`GET /apply` for a signed-in intern, member, or owner of the farm. A guest goes to `/login`. The form fields are team display name, short name, and pitch. It does not ask for the person's name or email. Those are copied from the account.
+`GET /apply` for a signed-in intern, member, or director of the farm. A guest goes to `/login`. The form fields are team display name, short name, and pitch. It does not ask for the person's name or email. Those are copied from the account.
 
 | Submit | Result |
 | --- | --- |
@@ -40,18 +42,21 @@ No user exists before a live link is completed.
 | Short name already on a team | Field error. Nothing stored. |
 | Display name already on a team, short name free | Stored. |
 | This person already has `submitted` or `shelved` on this launch tenant | Nothing stored. |
+| This person already has an unclosed child team from this launch tenant, including a paused one | Nothing stored. |
+| That child team is closed | A new application may be stored. |
 | Same person, the other farm | A separate application. |
 
 The launch tenant is `teams.launch_tenant_id`. Its public niche URL on the CRM host does not render a form.
 
-## Owner decision
+## Director decision
 
-On `/admin/applications/{application}` the owner may replace `team_slug` with another free short name while the row is `submitted` or `shelved`. A member or intern who posts that change receives 403. The applicant has no edit after submit.
+On `/admin/applications/{application}` the director may replace `team_slug` with another free short name while the row is `submitted` or `shelved`. A member or intern who posts that change receives 403. The applicant has no edit after submit.
 
 | Action | Result |
 | --- | --- |
-| Approve, short name free, no team yet for this user and launch tenant | One founded invite-only team, this user as owner, farm role unchanged, application `joined`, no join message. |
+| Approve, short name free, no unclosed team yet for this user and launch tenant | One founded invite-only team, this user as chairman and a director, `cmo_id` empty, farm role unchanged, application `joined`, no join message. |
 | Approve, short name taken | No team. Status unchanged. No suffix. |
-| Approve again after the team exists | The first team remains. No second team. |
-| Decline | `declined`, owner and time stored, no team, no message. The person may submit a new launch application. |
+| Approve again while that child team is open or paused | The first team remains. No second team. |
+| Approve after that child team is closed, short name free | One new founded invite-only team. The closed team stays stored. |
+| Decline | `declined`, director and time stored, no team, no message. The person may submit a new launch application when they have no unclosed child team from this farm. |
 | Shelve | Only from `submitted`. No message and no team. A later approve or decline is allowed. |

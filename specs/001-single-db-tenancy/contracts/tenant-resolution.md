@@ -1,5 +1,8 @@
 # Contract: Working-Team Resolution
 
+> **Spec 003 vocabulary (2026-12-23).** This document keeps the words it was written with. A team role written here as `owner` is the stored role `director` in spec 003. The directors of a team are its Bored of Directors. `founded_by_user_id` becomes required `chairman_id` on every team, including ordinary teams and the primary team. Nullable `cmo_id` is the chief marketing officer, and empty means the chairman holds that seat. The primary team is W3RD frens, short name `w3rd-frens`. The farm hosts are `foid.farm` and `fee.farm`. Spec 001 calls the prepared account the operator. Spec 003 calls that account the superadmin and recognizes it by the linked X account id. A session on `w3rd.io` is for W3RD frens. Where this document and spec 003 differ, spec 003 applies. Spec 003 is still Draft. Do not unmark tasks in spec 001 or spec 002.
+
+
 Middleware `resolve_team` runs in the `web` group after the session starts. It writes `on_crm`, `team_scope`, and, when a team is selected, `team_id` into `laravel::context`. Routes stay in `src/routes/web.rs`. A queued job dispatched during the request inherits this context. `StoreWorkingNote` writes a `team_records` row only when `team_id` is present and returns without writing when it is absent.
 
 The CRM host is `CRM_HOST` (`Tenancy.crm_host`). Comparison is case-insensitive. The primary team is the row with `is_primary` set. Its address, when an owner later sets one, does not select it.

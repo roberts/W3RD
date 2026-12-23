@@ -8,7 +8,7 @@
 
 **Status**: Accepted
 
-Spec 003 is the later specification for the project tenant type, the shelved decision, teams this product serves directly, open enrollment, and the signed-in launch form. The public niche form in this document stays the form for an external AHA site. Where the two differ, spec 003 applies.
+Spec 003 is the later specification for the project tenant type, the shelved decision, teams this product serves directly, open enrollment, and the signed-in launch form. The public niche form in this document stays the form for an external AHA site. This document keeps the words it was accepted with. Approval by the team owner means a director in spec 003. The stored role `owner` becomes `director`. The directors of a team are its Bored of Directors. `founded_by_user_id` becomes required `chairman_id`. The primary team is W3RD frens (`w3rd-frens`). The farm hosts are `foid.farm` and `fee.farm`. This feature's operator is spec 003's superadmin, recognized by the linked X account id. A session on `w3rd.io` is for W3RD frens. A signed-in fragment on an external AHA site is a later specification, not spec 003. Where the two differ, spec 003 applies. Spec 003 is still Draft. Tasks in this feature stay marked as they are.
 
 **Input**: User description: "Application flow for niche sites, approval by the team owner, then registration with X on a page for that team and tenant. Password sign-in and public registration stay off. Messaging, project management, and gigs come after this MVP. A person may apply to other teams and belong to more than one gamification-based project-management group."
 
@@ -60,7 +60,7 @@ A visitor on a niche site can apply to the tenant whose bare domain that site us
 
 ### Constraints
 
-- External niche sites live in other repositories. This specification does not host those sites. Each of those sites redirects `www` to its bare domain before it asks this product for a form. Spec 003 hosts `foid.farm` and `tax.farm` in this product, and those two are not external niche sites.
+- External niche sites live in other repositories. This specification does not host those sites. Each of those sites redirects `www` to its bare domain before it asks this product for a form. Spec 003 hosts `foid.farm` and `fee.farm` in this product, and those two are not external niche sites.
 - The niche page asks this product for the form area when the visitor opens the page. A saved copy of the page does not keep an old form.
 - The form a niche site shows is the form this product just sent, including the hidden proof that it issued that form for that tenant. The form area updates in place.
 - The join page is on this product, shows the team's name and mark, and is where sign-in with X starts and finishes.

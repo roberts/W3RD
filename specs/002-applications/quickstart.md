@@ -1,5 +1,8 @@
 # Quickstart: Applications
 
+> **Spec 003 vocabulary (2026-12-23).** This document keeps the words it was written with. A team role written here as `owner` is the stored role `director` in spec 003. The directors of a team are its Bored of Directors. `founded_by_user_id` becomes required `chairman_id` on every team, including ordinary teams and the primary team. Nullable `cmo_id` is the chief marketing officer, and empty means the chairman holds that seat. The primary team is W3RD frens, short name `w3rd-frens`. The farm hosts are `foid.farm` and `fee.farm`. Spec 001 calls the prepared account the operator. Spec 003 calls that account the superadmin and recognizes it by the linked X account id. A session on `w3rd.io` is for W3RD frens. Where this document and spec 003 differ, spec 003 applies. Spec 003 is still Draft. Do not unmark tasks in spec 001 or spec 002.
+
+
 Validation guide for [plan.md](plan.md). Table shapes are in [data-model.md](data-model.md). HTTP results are in [contracts/](contracts/).
 
 Spec 002 is Accepted. These checks match the implemented tasks. Spec 001's team, tenant, role, and X sign-in tasks are a prerequisite.
@@ -7,7 +10,7 @@ Spec 002 is Accepted. These checks match the implemented tasks. Spec 001's team,
 ## Prerequisites
 
 - Postgres available to the application, the same database as spec 001.
-- Spec 001 migrated and seeded: Spatie teams enabled, global roles `owner`, `member`, and `intern`, the primary team, and the operator.
+- Spec 001 migrated and seeded: Spatie teams enabled, global roles `director`, `member`, and `intern` once spec 003 replaces the stored role (the accepted implementation still seeds `owner`), the primary team, and the operator. Spec 003 names that team W3RD frens (`w3rd-frens`) and that account the superadmin.
 - `APP_KEY` set. The form proof and the signed join link both depend on it.
 - Mail and queue available. Tests use `mail::fake` and `queue::fake`.
 - X provider configured for a join test. The feature tests may stub the social callback the way `social-login.md` describes, and still assert the account fields this feature stores.

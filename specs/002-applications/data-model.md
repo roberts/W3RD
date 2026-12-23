@@ -1,5 +1,8 @@
 # Data Model: Applications
 
+> **Spec 003 vocabulary (2026-12-23).** This document keeps the words it was written with. A team role written here as `owner` is the stored role `director` in spec 003. The directors of a team are its Bored of Directors. `founded_by_user_id` becomes required `chairman_id` on every team, including ordinary teams and the primary team. Nullable `cmo_id` is the chief marketing officer, and empty means the chairman holds that seat. The primary team is W3RD frens, short name `w3rd-frens`. The farm hosts are `foid.farm` and `fee.farm`. Spec 001 calls the prepared account the operator. Spec 003 calls that account the superadmin and recognizes it by the linked X account id. A session on `w3rd.io` is for W3RD frens. Where this document and spec 003 differ, spec 003 applies. Spec 003 is still Draft. Do not unmark tasks in spec 001 or spec 002.
+
+
 Schema for [spec.md](spec.md). Types are Laravel for Rust schema types on Postgres. `table.id()` is an auto-incrementing big integer. Models use `u64`. Migrations are forward-only under `database/migrations/`.
 
 Teams, tenants, users, invitations, and `model_has_roles` are spec 001. This feature reads `teams.suspended_at`, `teams.deleted_at`, `tenants.deleted_at`, `tenants.team_id`, `tenants.name`, `tenants.domain`, `tenants.step_one_choices`, and `tenants.step_two_choices`. It does not add a tenant pause column and it does not add a `sites` table. Closing a tenant is spec 001's `deleted_at`. Applications and join offers are not soft-deleted. They stay on the review list in their final state.

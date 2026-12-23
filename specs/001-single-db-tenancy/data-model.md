@@ -1,5 +1,7 @@
 # Data Model: Single-Database Multi-Tenancy
 
+Spec 003, still Draft, replaces the team role `owner` with `director` and replaces nullable `founded_by_user_id` with required `chairman_id` on every team, including ordinary teams and the primary team W3RD frens (`w3rd-frens`). It adds nullable `cmo_id`. The unique pair becomes a partial index on `(chairman_id, source_tenant_id)` where `deleted_at` is null. There is no later migration `000019`. Nothing in spec 003 is shipped, so those changes edit the existing create migrations. The column notes below record the spec 001 shape and name the spec 003 replacement. Implementers of spec 003 must not treat the nullable founded-only rule as the schema to build. The second farm host is `fee.farm`.
+
 Schema for [spec.md](spec.md). Types are Laravel for Rust schema types on Postgres. `table.id()` is an auto-incrementing big integer primary key. `User.id` is `u64`. Team, tenant, invitation, and team-record ids are `i64`.
 
 Migrations are forward-only and live in `database/migrations/`. Permission tables are created by `spatie_permission::migrate`, which reads `PERMISSION_TEAMS`. A following migration adds foreign keys from the team columns to `teams.id`. Do not hand-write the five permission tables. `teams` and `tenants` are the application tables. There is no second table beside `tenants` and no second team row per tenant.
@@ -15,7 +17,7 @@ Closed sets follow constitution principle IX. Each is a Rust enum deriving `Enum
 | `TeamType` | `src/models/team.rs` | `teams.team_type` | `ordinary`, `founded` |
 | `TenantType` | `src/support/tenancy.rs` | `tenants.tenant_type` | `member`, `founding` |
 | `InvitationRole` | `src/models/invitation.rs` | `invitations.role_name` | `member`, `intern` |
-| `TeamRoleName` | `src/models/team.rs` | Spatie `roles.name`, written by this application | `owner`, `member`, `intern` |
+| `TeamRoleName` | `src/models/team.rs` | Spatie `roles.name`, written by this application | `owner`, `member`, `intern`. Spec 003 stores `director` in place of `owner`. |
 
 `TenantType` is shared with spec 002, which copies it onto an application at approval. `TeamRoleName` is the name this application passes when it seeds a role or assigns one. The package column stays text because the package creates it. `#[serde(rename_all = "snake_case")]` on each enum.
 
@@ -33,8 +35,8 @@ The privacy boundary and the Spatie team. One row per team. Spec 001 FR-001, FR-
 | `is_primary` | `boolean`, default false | no | Exactly one row is true. That row is the primary team, and it is the admin team. Setup sets it. A team a person creates stays false. |
 | `suspended_at` | `timestamp` | yes | Null means available. Set means the operator has paused the team. This is not a soft delete. Clearing it does not clear `deleted_at`. |
 | `deleted_at` | `soft_deletes()` | yes | Set when an owner closes the team. The row stays. The primary team cannot be closed. |
-| `founded_by_user_id` | `foreign_id` to `users.id` | yes | Set only when `team_type` is `founded`. Null on an ordinary team. |
-| `source_tenant_id` | `foreign_id` to `tenants.id` | yes | Added after `tenants` exists. Set only when `team_type` is `founded`. The tenant whose application created this team. Unique together with `founded_by_user_id`. Restrict on a database delete. Application close keeps the row. |
+| `founded_by_user_id` | `foreign_id` to `users.id` | yes | Spec 001 sets this only when `team_type` is `founded`, and leaves it null on an ordinary team. Spec 003 removes the column. Required `chairman_id` replaces it on every team. |
+| `source_tenant_id` | `foreign_id` to `tenants.id` | yes | Added after `tenants` exists. Set only when `team_type` is `founded`. The tenant whose application created this team. Spec 001 makes it unique together with `founded_by_user_id`. Spec 003 keeps the column and uses a partial unique index on `(chairman_id, source_tenant_id)` where `deleted_at` is null. Restrict on a database delete. Application close keeps the row. There is no later migration `000019`. |
 | `created_at`, `updated_at` | `timestamps()` | no | |
 
 Indexes: unique `slug`, unique `address`, and a partial unique index `teams_one_primary` on `is_primary` where that column is true. There is no `tenant_id` on this table.
@@ -225,7 +227,7 @@ Spec 002 stores applications with `team_id` and `tenant_id`, and copies `tenant_
 - `Tenant` belongs to `Team`.
 - `Team` has many `Invitation`.
 - `Invitation` belongs to `Team` and belongs to the inviting `User`.
-- A founded `Team` belongs to its source `Tenant` through `source_tenant_id` and to its founder `User` through `founded_by_user_id`.
+- A founded `Team` belongs to its source `Tenant` through `source_tenant_id` and to its founder `User` through `founded_by_user_id`. Spec 003 replaces that user column with required `chairman_id` and does not add `source_team_id`. The source team is derived.
 - `Team` has many users through `model_has_roles` on `teams.id`.
 - `User` has many role assignments.
 - `Role` belongs to many `Permission` through `role_has_permissions`.

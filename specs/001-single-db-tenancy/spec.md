@@ -10,7 +10,7 @@
 
 **Input**: User description: "Feature Specification: Single-Database Multi-Tenancy"
 
-Spec 003 is the later specification for admin hosts, open enrollment, intern access to the admin, and launch applications. This document still describes the tenancy that was specified here. Where the two differ, spec 003 applies: an admin host selects that one team, a team's CRM address still does not, an unknown host still selects no team, and an intern does not open `/admin`.
+Spec 003 is the later specification for admin hosts, open enrollment, intern access to the admin, launch applications, the homepage at `/`, team seats, and who may sign in on `w3rd.io`. This document still describes the tenancy that was specified here, and it keeps the words it was drafted with. Where it says the team role owner, spec 003 stores `director` and calls that group the Bored of Directors. Where it says `founded_by_user_id`, spec 003 uses required `chairman_id` on every team, including ordinary teams and the primary team, and adds nullable `cmo_id`. The primary team is W3RD frens (`w3rd-frens`). The prepared farms are Foid Farm at `foid.farm` and Fee Farm at `fee.farm`. This document calls the prepared account the operator. Spec 003 calls that account the superadmin and recognizes it by the linked X account id. A session on `w3rd.io` is for W3RD frens. Where the two differ, spec 003 applies: an admin host selects that one team, a team's CRM address still does not, an unknown host still selects no team, an intern of the working team does not open `/admin`, `/` stays available after sign-in, and a tenant domain must not equal an admin host. Spec 003 is still Draft. Tasks in this feature stay marked as they are.
 
 ## User Scenarios & Testing *(mandatory)*
 

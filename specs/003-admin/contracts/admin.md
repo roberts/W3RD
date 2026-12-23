@@ -6,7 +6,7 @@ Screens extend `layouts.app`. HTMX swaps the fragment a save changes. Guests on 
 
 | Host | Result |
 | --- | --- |
-| `CRM_HOST` | Session team, if the person still belongs to that open team. The switch lists every open team they belong to. |
+| `CRM_HOST` | Session team, if the person still belongs to that open team. The switch lists every open team they belong to. The superadmin's switch lists every open team. |
 | `teams.admin_host` | That farm. The switch lists the farm and its open child teams they belong to. No other team. |
 | Anything else | No team. The body does not contain a team name. `teams.address` and `tenants.domain` do not select a team. |
 
@@ -47,9 +47,11 @@ The director of the primary team edits its blurb at `/admin/team` on the CRM hos
 
 `GET /admin`. Member or director of the working team. Lists, for that team only: submitted applications, shelved applications, approved applications not yet joined, active projects, tenants with or without a domain, and for a director the open invitations.
 
-On the CRM host, when the working team is W3RD frens, that page is the dashboard. It leads with the counts of that unfinished work and with the items the directors and members of W3RD frens still have to finish: projects, approvals, and the other human-in-the-loop items in the list above. Completed work is not the focus. Another working team on the same host, and `/admin` on a farm host, stays that team's own admin. The dashboard adds no table and no second priority column. `tenants.priority` is not shown here as the human work order.
+On the CRM host, when the working team is W3RD frens, that page is the dashboard. For the superadmin and every director of W3RD frens it leads with the counts and the unfinished items from every open team: projects, approvals, and the other human-in-the-loop items in the list above. A member of W3RD frens who is not a director sees only W3RD frens, and the response omits every other team's name. Those directors are not superadmins. `/admin/teams` stays the superadmin's list. Completed work is not the focus. Another working team on the same host, and `/admin` on a farm host, stays that team's own admin. The dashboard adds no table and no second priority column. Its unfinished items are ordered by `tenants.priority` descending, then oldest first, then lower id. An application uses its tenant and `submitted_at`. A project uses its tenant, or 10 when it has none, and the time it was opened. An invitation uses 10 and the time it was created. Other admin homes do not use this order.
 
-An intern under `/admin` is redirected to `/account`. The response body does not include those lists. A member who hits a director action receives 403. Another team's id receives 404 and the body omits that name.
+Opening one of those unfinished items assigns the director role on that open team, replaces an existing member or intern role there, leaves the chairman and the CMO unchanged, switches the working team, and shows the item. The role remains after the item is finished. A guessed address grants no role. A member who is not a director receives a refusal and gains no role. The superadmin may still open a team from `/admin/teams` without gaining a role.
+
+An intern under `/admin` is redirected to `/account`. The response body does not include those lists. A member who hits a director action receives 403. A request for another team's id that is not an unfinished item the W3RD frens dashboard listed receives 404, omits that name, and grants no role. Opening a listed item follows the role grant above.
 
 ## Menu
 
@@ -74,7 +76,7 @@ Members and directors see Admin, Applications, Tenants, Projects, Records, Peopl
 | `/admin/teams` | Superadmin, CRM host. The platform list. |
 | `/teams`, `/teams/{team}` | CRM host. Create a team, or open a team the person belongs to. Not the settings form. |
 
-`/admin/team` on a farm edits enrollment and the login blurb, plus the spec 001 name, short name, and address. On a child team it edits name, short name, and address only. Enrollment, blurb, and admin host are not offered, and a posted value for them is refused. On any other team it edits the spec 001 name, short name, and address. The primary team also edits its login blurb.
+`/admin/team` on a farm edits enrollment and the login blurb, plus the spec 001 name, short name, and address. It does not edit `join_landing`, and a posted value is refused. On a child team it edits name, short name, address, and `join_landing`. Enrollment, blurb, and admin host are not offered, and a posted value for them is refused. On any other team with no admin host it edits the spec 001 name, short name, address, and `join_landing`. The primary team also edits its login blurb.
 
 The director of a team may set `admin_host` and `launch_tenant_id` from `/admin/team` on the CRM host. That is how Foid Farm at `foid.farm` and Fee Farm at `fee.farm` are prepared. Application code does not contain those hostnames. Saving `admin_host` refuses the CRM host, another admin host, and any `tenants.domain`. Saving a tenant domain refuses an admin host and the CRM host.
 

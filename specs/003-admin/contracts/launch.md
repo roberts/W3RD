@@ -16,7 +16,7 @@ The farm is open when `deleted_at` and `suspended_at` are empty and `enrollment`
 | Farm paused or closed, already a member or director | Do not change the role. The sign-in landing goes to `/admin`. |
 | Farm paused or closed, already an intern | Do not add a role. The sign-in landing goes to `/account`. |
 
-A second sign-in does not insert a second user or a second role. `w3rd.io` creates a session only for a director, member, or intern of W3RD frens, for an invitation to W3RD frens, or for the superadmin link. A join for a team with no farm host may finish and does not leave a CRM session.
+A second sign-in does not insert a second user or a second role. `w3rd.io` creates a session only for a director, member, or intern of W3RD frens, for an invitation to W3RD frens, or for the superadmin link. A join for a team with no farm host may finish and does not leave a CRM session. That response is the team's custom landing page: the team name, the saved `join_landing` message or "You joined {team display name}." when it is empty, and no admin records. The next request is the public welcome. An invitation to W3RD frens still leaves a session. A farm join still finishes on the farm.
 
 ## Email verification
 

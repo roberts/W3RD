@@ -1,6 +1,6 @@
 # Contract: Projects and shelve
 
-Screens extend `layouts.app`. Another team's id returns 404, and the body omits that project's contact, constitution, repository, and the application's details. A member who posts a director action on the working team receives 403. An intern under `/admin` is redirected to `/account` and receives no admin HTML. Guests go to `/login` on that host.
+Screens extend `layouts.app`. Another team's id returns 404, and the body omits that project's contact, constitution, repository, and the application's details. A director of W3RD frens who opens an unfinished item the W3RD frens dashboard listed is the exception in [admin.md](admin.md): that open assigns the director role, then this page is shown. A guessed id is not that item. A member who posts a director action on the working team receives 403. An intern under `/admin` is redirected to `/account` and receives no admin HTML. Guests go to `/login` on that host.
 
 Launch approval is [launch.md](launch.md). A launch application follows that contract even though its tenant type is founding.
 

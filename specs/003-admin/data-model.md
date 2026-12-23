@@ -5,7 +5,7 @@ One Postgres database. Nothing in this feature is shipped, so the create migrati
 | Migration | Change |
 | --- | --- |
 | `000000` users | Add nullable unique `username`. |
-| `000003` teams | Replace `founded_by_user_id` with required `chairman_id`. Add nullable `cmo_id`, `enrollment`, `admin_host`, and `login_blurb`. |
+| `000003` teams | Replace `founded_by_user_id` with required `chairman_id`. Add nullable `cmo_id`, `enrollment`, `admin_host`, `login_blurb`, and `join_landing`. |
 | `000008` tenants | Add required `priority` integer, default 10. After the tenants table exists, add nullable `teams.primary_tenant_id` and nullable `teams.launch_tenant_id`. |
 | `000009` | The unique pair is a partial unique index on `(chairman_id, source_tenant_id)` where `deleted_at` is null. There is no later `000019`. |
 
@@ -15,7 +15,7 @@ Application, project, summary, and verification columns stay forward migrations 
 
 | Column | Rule |
 | --- | --- |
-| `username` | Nullable, unique, lowercase, no `@`. Empty until `provider_id` is stored. Then it is the X handle. The next X sign-in replaces it. `name` stays the editable display name. |
+| `username` | Nullable, unique, lowercase, no `@`. Empty until `provider_id` is stored. Then it is the X handle. The person cannot type a different one. The next X sign-in replaces it. If that handle is already another user's username, the signing-in user takes it and the other user stores `{handle}-{their user id}` until their next X sign-in. If that temporary value is already taken, `{their user id}` is appended again until the value is free. The change sends no mail, does not move the superadmin seat, and does not rewrite an application's `x_username`. `name` stays the editable display name. |
 
 The superadmin is the user whose `provider_id` is the X account that first signed in as `drewroberts`. A later handle change updates `username` and does not move that seat.
 
@@ -31,12 +31,13 @@ The stored role name is `director`. Spec 001's `owner` role is that role.
 | `enrollment` | `invite_only` or `open`. Default `invite_only`. Independent of `team_type`. |
 | `admin_host` | Nullable bare hostname, unique. Not `CRM_HOST`, not any `tenants.domain`, not another team's host. A `www` prefix, scheme, or path is refused. A tenant domain that equals an admin host or `CRM_HOST` is refused too. Foid Farm is `foid.farm`. Fee Farm is `fee.farm`. |
 | `login_blurb` | Nullable text. Shown for W3RD frens on CRM `/login`, and for a farm on `/` and `/login`. |
+| `join_landing` | Nullable text. A team with no admin host may store it. A director edits it from `/admin/team`. The response that finishes a no-farm-host join for a person outside W3RD frens shows it, then ends the session. Empty shows "You joined {team display name}." A team with an admin host cannot store it. |
 | `launch_tenant_id` | Nullable foreign key to `tenants`, unique. The tenant belongs to this team and has no public domain. Added in `000008` because it references tenants. |
 | `primary_tenant_id` | Nullable foreign key to `tenants`. The tenant belongs to this team and has a public domain. Closing it clears the pointer. Added in `000008`. |
 
 `team_type` stays `ordinary` or `founded`.
 
-A farm is a team with `admin_host` set. A child team is a team whose `source_tenant_id` points at a tenant of a farm. A child team's `enrollment` stays `invite_only`, and its `admin_host` and `login_blurb` stay empty. Its director may change `name`, `slug`, and `address` under the spec 001 rules. `slug` stays unique across teams. `address` stays unique and still does not select a team.
+A farm is a team with `admin_host` set. A child team is a team whose `source_tenant_id` points at a tenant of a farm. A child team's `enrollment` stays `invite_only`, and its `admin_host` and `login_blurb` stay empty. Its director may change `name`, `slug`, `address`, and `join_landing`. `slug` stays unique across teams. `address` stays unique and still does not select a team.
 
 There is no `source_team_id`. The source team is the team that owns `source_tenant_id` when that column is set. Otherwise it is W3RD frens, and W3RD frens itself has none. Foid Farm and Fee Farm therefore source to W3RD frens. A launched child sources to its farm.
 
@@ -46,7 +47,7 @@ There is no `source_team_id`. The source team is the team that owns `source_tena
 
 | Column | Rule |
 | --- | --- |
-| `priority` | Integer 1 through 100, required, default 10. Only a director of W3RD frens may change it. Other teams do not see it. |
+| `priority` | Integer 1 through 100, required, default 10. Higher means later agents may spend more LLM tokens. It is not an effort estimate and not a deadline. Only a director of W3RD frens may change it. Members of W3RD frens may see it. Other teams do not. On the W3RD frens dashboard, unfinished items sort by this number descending, then oldest, then lower id. An application uses its tenant and `submitted_at`. A project with no tenant, and an invitation, sort as 10. Other admin homes do not use this order. A new tenant, including a launch tenant, starts at 10. |
 
 ## Applications
 

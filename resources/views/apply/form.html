@@ -1,0 +1,16 @@
+{% extends "layouts.app" %}
+
+{% block title %}Apply · {{ farm.name }}{% endblock %}
+
+{% block content %}
+    <main class="mx-auto w-full max-w-xl px-6 py-12">
+        <h1 class="text-3xl font-medium tracking-tight">Apply to {{ farm.name }}</h1>
+        <form method="post" action="/apply" class="mt-8 flex flex-col gap-5">
+            {{ csrf_field() }}
+            <label class="flex flex-col gap-1 text-sm">Display name <input name="team_name" required class="border border-phosphor/30 bg-void px-3 py-2">{% if error("team_name") %}<span class="font-mono text-2xs text-phosphor">{{ error("team_name") }}</span>{% endif %}</label>
+            <label class="flex flex-col gap-1 text-sm">Short name <input name="team_slug" required class="border border-phosphor/30 bg-void px-3 py-2">{% if error("team_slug") %}<span class="font-mono text-2xs text-phosphor">{{ error("team_slug") }}</span>{% endif %}</label>
+            <label class="flex flex-col gap-1 text-sm">Pitch <textarea name="pitch" required class="border border-phosphor/30 bg-void px-3 py-2"></textarea>{% if error("pitch") %}<span class="font-mono text-2xs text-phosphor">{{ error("pitch") }}</span>{% endif %}</label>
+            <button type="submit" class="w-fit border border-phosphor/40 px-4 py-2 font-mono text-sm text-phosphor">Send application</button>
+        </form>
+    </main>
+{% endblock %}

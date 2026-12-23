@@ -9,6 +9,7 @@ use crate::support::tenancy::current_team_id;
 pub struct StoreWorkingNote {
     pub title: String,
     pub tenant_id: Option<i64>,
+    pub project_id: Option<i64>,
 }
 
 #[job]
@@ -21,6 +22,7 @@ impl StoreWorkingNote {
         create!(TeamRecord {
             team_id,
             tenant_id: self.tenant_id,
+            project_id: self.project_id,
             title: self.title,
             body: String::new(),
         })

@@ -6,8 +6,8 @@
     <main class="mx-auto w-full max-w-xl px-6 py-12">
         <h1 class="text-3xl font-medium tracking-tight">{{ record.title }}</h1>
         <p class="mt-4 whitespace-pre-wrap text-mist">{{ record.body }}</p>
-        {% if role_name == "owner" or role_name == "member" %}
-            <a href="/team-records/{{ record.id }}/edit" class="mt-8 inline-flex font-mono text-2xs text-phosphor">Edit record</a>
+        {% if role_name == "director" or role_name == "member" %}
+            <a href="/admin/team-records/{{ record.id }}/edit" class="mt-8 inline-flex font-mono text-2xs text-phosphor">Edit record</a>
         {% endif %}
     </main>
 {% endblock %}

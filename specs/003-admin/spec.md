@@ -6,7 +6,7 @@
 
 **Amended**: 2026-12-23
 
-**Status**: Draft
+**Status**: Accepted
 
 **Input**: User description: "Signed-in admin at /admin, with applications, tenants, projects, records, people, and invitations nested there. Account stays at /account. w3rd.io is the CRM. foid.farm and fee.farm are open-enrollment teams served by this product, with a landing page, a login page, and a signed-in launch form. Most other tenants stay external AHA sites. Approving a project-type application creates a project. Approving a launch application creates a team."
 

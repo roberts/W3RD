@@ -26,7 +26,7 @@ async fn the_roster_shows_names_and_emails_for_the_working_team(app: Application
     let team = team_for(&owner, "North Wind", "north-wind").await?;
     let member = add_person(&owner, &team, InvitationRole::Member).await?;
 
-    app.get("/memberships")
+    app.get("/admin/memberships")
         .acting_as(&owner)
         .with_session(session(team.id))
         .await
@@ -46,21 +46,21 @@ async fn an_intern_cannot_open_the_roster_and_a_member_cannot_administer(app: Ap
     let intern = add_person(&owner, &team, InvitationRole::Intern).await?;
     let member = add_person(&owner, &team, InvitationRole::Member).await?;
 
-    app.get("/memberships")
+    app.get("/admin/memberships")
         .acting_as(&intern)
         .with_session(session(team.id))
         .await
-        .assert_forbidden();
+        .assert_redirect_to("/account");
 
-    app.post("/invitations")
+    app.post("/admin/invitations")
         .acting_as(&member)
         .with_session(session(team.id))
         .form([("email", "extra@example.com"), ("role_name", "intern")])
         .await
         .assert_forbidden()
-        .assert_see("Only an owner can invite.");
+        .assert_see("Only a director can invite.");
 
-    app.delete(format!("/memberships/{}", intern.id))
+    app.delete(format!("/admin/memberships/{}", intern.id))
         .acting_as(&member)
         .with_session(session(team.id))
         .await
@@ -75,7 +75,7 @@ async fn removal_ends_the_membership_and_the_next_view_is_refused(app: Applicati
     let team = team_for(&owner, "North Wind", "north-wind").await?;
     let member = add_person(&owner, &team, InvitationRole::Member).await?;
 
-    app.delete(format!("/memberships/{}", member.id))
+    app.delete(format!("/admin/memberships/{}", member.id))
         .acting_as(&owner)
         .with_session(session(team.id))
         .await

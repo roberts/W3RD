@@ -1,0 +1,10 @@
+{% extends "laravel::mail.message" %}
+
+{% block content %}
+    <p>Applications still in review for {{ team_name }}.</p>
+    <ul>
+        {% for line in lines %}
+            <li><a href="{{ line }}">{{ line }}</a></li>
+        {% endfor %}
+    </ul>
+{% endblock %}

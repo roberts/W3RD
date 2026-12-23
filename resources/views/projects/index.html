@@ -1,0 +1,23 @@
+{% extends "layouts.app" %}
+
+{% block title %}Projects{% endblock %}
+
+{% block content %}
+    <main class="mx-auto w-full max-w-xl px-6 py-12">
+        <div class="flex items-center justify-between gap-4">
+            <h1 class="text-3xl font-medium tracking-tight">Projects</h1>
+            {% if role_name == "director" %}
+                <a href="/admin/projects/create" class="font-mono text-2xs text-phosphor">Open a project</a>
+            {% endif %}
+        </div>
+        <ul class="mt-8 border-y border-phosphor/20">
+            {% for project in projects %}
+                <li class="border-b border-phosphor/15 py-3 last:border-b-0">
+                    <a href="/admin/projects/{{ project.id }}" class="text-ink">{{ project.name }}</a>
+                </li>
+            {% else %}
+                <li class="py-3 text-mist">No open projects.</li>
+            {% endfor %}
+        </ul>
+    </main>
+{% endblock %}

@@ -5,7 +5,7 @@
 {% block content %}
     <main class="mx-auto w-full max-w-xl px-6 py-12">
         <h1 class="text-3xl font-medium tracking-tight">Edit record</h1>
-        <form method="post" action="/team-records/{{ record.id }}" class="mt-8 flex flex-col gap-5">
+        <form method="post" action="/admin/team-records/{{ record.id }}" class="mt-8 flex flex-col gap-5">
             {{ csrf_field() }}
             <input type="hidden" name="_method" value="PATCH">
             <label class="flex flex-col gap-1 text-sm">
@@ -16,6 +16,18 @@
                 Body
                 <textarea name="body" class="border border-phosphor/30 bg-void px-3 py-2">{{ old('body', record.body) }}</textarea>
             </label>
+            {% if projects %}
+                <label class="flex flex-col gap-1 text-sm">
+                    Project
+                    <select name="project_id" class="border border-phosphor/30 bg-void px-3 py-2">
+                        <option value="">No project</option>
+                        {% for project in projects %}
+                            <option value="{{ project.id }}" {% if record.project_id == project.id %}selected{% endif %}>{{ project.name }}</option>
+                        {% endfor %}
+                    </select>
+                    {% if error("project_id") %}<span class="font-mono text-2xs text-phosphor">{{ error("project_id") }}</span>{% endif %}
+                </label>
+            {% endif %}
             {% if tenants %}
                 <label class="flex flex-col gap-1 text-sm">
                     Tenant

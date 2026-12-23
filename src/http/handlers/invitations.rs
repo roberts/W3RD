@@ -25,7 +25,18 @@ pub async fn index(user: Authenticated<User>) -> laravel::Result<View> {
     Ok(view("invitations.index", data! { invitations }))
 }
 
-pub async fn show(auth: Auth<User>, invitation: Invitation, session: Session) -> laravel::Result<View> {
+pub async fn show(auth: Auth<User>, invitation: Invitation, session: Session) -> laravel::Result<Response> {
+    if let Some(user) = auth.user().await?
+        && tenancy::follow_item(
+            &user,
+            &session,
+            &format!("invitation:{}", invitation.id),
+            invitation.team_id,
+        )
+        .await?
+    {
+        return Ok(redirect!(show, &invitation).into_response());
+    }
     if !invitation.is_pending() {
         laravel::abort!(404);
     }
@@ -41,7 +52,7 @@ pub async fn show(auth: Auth<User>, invitation: Invitation, session: Session) ->
     session.put("invitation_id", invitation.id);
     let signed_in = auth.user().await?.is_some();
 
-    Ok(view("invitations.show", data! { invitation, team, signed_in }))
+    Ok(view("invitations.show", data! { invitation, team, signed_in }).into_response())
 }
 
 pub async fn store(user: Authenticated<User>, input: ValidRequest<NewInvitation>) -> laravel::Result<Response> {

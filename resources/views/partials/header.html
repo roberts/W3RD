@@ -4,4 +4,25 @@
         <span class="size-1.5 shrink-0 rounded-full bg-phosphor"></span>
         smith online
     </p>
+    {% if role_name == "director" or role_name == "member" %}
+        <nav class="flex flex-wrap gap-3 font-mono text-2xs text-mist">
+            <a href="/admin" class="text-ink">Admin</a>
+            <a href="/admin/applications" class="text-ink">Applications</a>
+            <a href="/admin/tenants" class="text-ink">Tenants</a>
+            <a href="/admin/projects" class="text-ink">Projects</a>
+            <a href="/admin/team-records" class="text-ink">Records</a>
+            <a href="/admin/memberships" class="text-ink">People</a>
+            <a href="/account" class="text-ink">Account</a>
+            {% if role_name == "director" %}
+                <a href="/admin/invitations" class="text-ink">Invitations</a>
+                <a href="/admin/team" class="text-ink">Settings</a>
+            {% endif %}
+            {% if is_admin_director %}
+                <a href="/admin/tenant-approvals/create" class="text-ink">Approve a tenant</a>
+            {% endif %}
+            {% if is_operator %}
+                <a href="/admin/teams" class="text-ink">Teams</a>
+            {% endif %}
+        </nav>
+    {% endif %}
 </header>

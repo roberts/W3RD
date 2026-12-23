@@ -22,7 +22,7 @@ async fn a_member_can_leave_and_the_last_owner_cannot(app: Application) -> larav
     let team = team_for(&owner, "North Wind", "north-wind").await?;
     let member = add(&owner, &team, InvitationRole::Member).await?;
 
-    app.post("/membership-departures")
+    app.post("/admin/membership-departures")
         .acting_as(&member)
         .with_session(session(team.id))
         .await
@@ -30,12 +30,12 @@ async fn a_member_can_leave_and_the_last_owner_cannot(app: Application) -> larav
         .assert_session_has("status", "You left the team.");
     assert!(tenancy::live_role(&member, team.id).await?.is_none());
 
-    app.post("/membership-departures")
+    app.post("/admin/membership-departures")
         .acting_as(&owner)
         .with_session(session(team.id))
         .await
         .assert_invalid(&["member"]);
-    assert_eq!(tenancy::live_role(&owner, team.id).await?, Some(TeamRoleName::Owner));
+    assert_eq!(tenancy::live_role(&owner, team.id).await?, Some(TeamRoleName::Director));
 
     Ok(())
 }
@@ -46,28 +46,31 @@ async fn an_owner_can_be_demoted_only_while_another_owner_remains(app: Applicati
     let team = team_for(&owner, "North Wind", "north-wind").await?;
     let second = add(&owner, &team, InvitationRole::Member).await?;
 
-    app.patch(format!("/memberships/{}", owner.id))
+    app.patch(format!("/admin/memberships/{}", owner.id))
         .acting_as(&owner)
         .with_session(session(team.id))
         .form([("role_name", "member")])
         .await
         .assert_invalid(&["role_name"]);
 
-    app.patch(format!("/memberships/{}", second.id))
+    app.patch(format!("/admin/memberships/{}", second.id))
         .acting_as(&owner)
         .with_session(session(team.id))
-        .form([("role_name", "owner")])
+        .form([("role_name", "director")])
         .await
         .assert_redirect();
-    app.patch(format!("/memberships/{}", owner.id))
+    app.patch(format!("/admin/memberships/{}", owner.id))
         .acting_as(&owner)
         .with_session(session(team.id))
         .form([("role_name", "member")])
         .await
-        .assert_redirect();
+        .assert_invalid(&["role_name"]);
 
-    assert_eq!(tenancy::live_role(&owner, team.id).await?, Some(TeamRoleName::Member));
-    assert_eq!(tenancy::live_role(&second, team.id).await?, Some(TeamRoleName::Owner));
+    assert_eq!(tenancy::live_role(&owner, team.id).await?, Some(TeamRoleName::Director));
+    assert_eq!(
+        tenancy::live_role(&second, team.id).await?,
+        Some(TeamRoleName::Director)
+    );
 
     Ok(())
 }
@@ -106,7 +109,7 @@ async fn closing_keeps_history_for_the_owner_and_stops_everyone_else(app: Applic
         .assert_dont_see("Closing Wind");
 
     let guest = user().await?;
-    app.post(format!("/invitation-acceptances/{}", invitation.id))
+    app.post(format!("/admin/invitation-acceptances/{}", invitation.id))
         .acting_as(&guest)
         .await
         .assert_invalid(&["invitation"]);
@@ -120,7 +123,7 @@ async fn rename_keeps_the_same_team_and_its_memberships(app: Application) -> lar
     let team = team_for(&owner, "North Wind", "north-wind").await?;
     let member = add(&owner, &team, InvitationRole::Member).await?;
 
-    app.patch(format!("/teams/{}", team.slug))
+    app.patch("/admin/team")
         .acting_as(&owner)
         .with_session(session(team.id))
         .form([("name", "Renamed Wind"), ("slug", "renamed-wind"), ("address", "")])
@@ -137,7 +140,7 @@ async fn rename_keeps_the_same_team_and_its_memberships(app: Application) -> lar
 
     let other = user().await?;
     team_for(&other, "Taken", "taken-wind").await?;
-    app.patch("/teams/renamed-wind")
+    app.patch("/admin/team")
         .acting_as(&owner)
         .with_session(session(team.id))
         .form([("name", "Renamed Wind"), ("slug", "taken-wind"), ("address", "")])

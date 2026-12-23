@@ -52,8 +52,8 @@ async fn approved(
         tenant_id: tenant.id,
         email: email.to_owned(),
         applicant_name: "Ada".to_owned(),
-        specialty: "design".to_owned(),
-        objective: "site".to_owned(),
+        specialty: Some("design".to_owned()),
+        objective: Some("site".to_owned()),
         form: ApplicationForm::Niche,
         status: ApplicationStatus::Approved,
         tenant_type_at_approval: Some(tenant_type),
@@ -100,7 +100,7 @@ async fn callback_user(
     app.get("/auth/x/callback")
         .with_cookies_from(&started)
         .await
-        .assert_redirect_to("/join-offer-completions");
+        .assert_redirect_to("/admin/join-offer-completions");
     drop(social);
     Ok(User::query().filter(User::email.eq(email)).first().await?.unwrap())
 }
@@ -138,13 +138,14 @@ async fn a_new_x_account_joins_with_the_application_email(app: laravel::Applicat
     );
     assert_ne!(created.name, "not-the-account");
 
-    app.post("/join-offer-completions")
+    app.post("/admin/join-offer-completions")
         .acting_as(&created)
         .with_session(json!({ "join_offer_id": offer.id }))
         .await
         .assert_ok()
         .assert_see("The member role was added.")
-        .assert_session_has("current_team_id", team.id)
+        .assert_see("You joined North Wind.")
+        .assert_session_missing("current_team_id")
         .assert_dont_see_html("type=\"password\"");
 
     let joined = Application::query().find(application.id).await?.unwrap();
@@ -172,7 +173,7 @@ async fn a_founding_join_creates_one_team_and_the_next_offer_does_not(
     let (application, offer) = approved(&team, &tenant, "ada@x.test", TenantType::Founding).await?;
     let created = callback_user(&app, &offer, "x-founder", "ada@x.test", Some("other@x.test")).await?;
 
-    app.post("/join-offer-completions")
+    app.post("/admin/join-offer-completions")
         .acting_as(&created)
         .with_session(json!({ "join_offer_id": offer.id }))
         .form(fields(&[("name", "Quiet Wind"), ("slug", "quiet-wind")]))
@@ -182,14 +183,14 @@ async fn a_founding_join_creates_one_team_and_the_next_offer_does_not(
         .assert_dont_see_html("type=\"password\"");
 
     let founded = Team::query()
-        .filter(Team::source_tenant_id.eq(tenant.id) & Team::founded_by_user_id.eq(i64::try_from(created.id).unwrap()))
+        .filter(Team::source_tenant_id.eq(tenant.id) & Team::chairman_id.eq(i64::try_from(created.id).unwrap()))
         .first()
         .await?
         .unwrap();
     assert_eq!(founded.team_type, TeamType::Founded);
     assert_eq!(
         tenancy::live_role(&created, founded.id).await?,
-        Some(TeamRoleName::Owner)
+        Some(TeamRoleName::Director)
     );
     assert!(tenancy::live_role(&created, team.id).await?.is_none());
     assert_eq!(Tenant::query().filter(Tenant::team_id.eq(founded.id)).count().await?, 0);
@@ -199,7 +200,7 @@ async fn a_founding_join_creates_one_team_and_the_next_offer_does_not(
     );
 
     let (again, second) = approved(&team, &tenant, "ada@x.test", TenantType::Founding).await?;
-    app.post("/join-offer-completions")
+    app.post("/admin/join-offer-completions")
         .acting_as(&created)
         .with_session(json!({ "join_offer_id": second.id, "current_team_id": founded.id }))
         .form(fields(&[("name", "Second Wind"), ("slug", "second-wind")]))
@@ -235,18 +236,19 @@ async fn an_existing_person_keeps_their_email_and_one_role(app: laravel::Applica
     let kept_email = member.email.clone();
     let (application, offer) = approved(&team, &tenant, "ada@x.test", TenantType::Member).await?;
 
-    app.post("/join-offer-completions")
+    app.post("/admin/join-offer-completions")
         .acting_as(&member)
         .with_session(json!({ "join_offer_id": offer.id, "current_team_id": elsewhere.id }))
         .await
         .assert_ok()
         .assert_see("You already belong to this team.")
-        .assert_session_has("current_team_id", elsewhere.id);
+        .assert_see("You joined North Wind.")
+        .assert_session_missing("current_team_id");
     assert_eq!(User::query().find(member.id).await?.unwrap().email, kept_email);
     assert_eq!(tenancy::live_role(&member, team.id).await?, Some(TeamRoleName::Member));
     assert_eq!(
         tenancy::live_role(&member, elsewhere.id).await?,
-        Some(TeamRoleName::Owner)
+        Some(TeamRoleName::Director)
     );
     assert_eq!(open_roles(&member, team.id).await?, 1);
     assert_eq!(
@@ -259,7 +261,7 @@ async fn an_existing_person_keeps_their_email_and_one_role(app: laravel::Applica
     let intern_invite = tenancy::invite(&owner, &team, intern.email.clone(), InvitationRole::Intern).await?;
     tenancy::accept_invitation(&intern, intern_invite.id, &tenancy::Memory::new(None)).await?;
     let (_, intern_offer) = approved(&team, &tenant, "intern@x.test", TenantType::Member).await?;
-    app.post("/join-offer-completions")
+    app.post("/admin/join-offer-completions")
         .acting_as(&intern)
         .with_session(json!({ "join_offer_id": intern_offer.id }))
         .await
@@ -269,7 +271,7 @@ async fn an_existing_person_keeps_their_email_and_one_role(app: laravel::Applica
     assert_eq!(open_roles(&intern, team.id).await?, 1);
 
     let (second, second_offer) = approved(&team, &tenant, "intern@x.test", TenantType::Member).await?;
-    app.post("/join-offer-completions")
+    app.post("/admin/join-offer-completions")
         .acting_as(&intern)
         .with_session(json!({ "join_offer_id": second_offer.id, "current_team_id": team.id }))
         .await
@@ -298,7 +300,7 @@ async fn the_stored_tenant_type_decides_the_join_after_the_tenant_changes(
     .await?;
     let person = user().await?;
 
-    app.post("/join-offer-completions")
+    app.post("/admin/join-offer-completions")
         .acting_as(&person)
         .with_session(json!({ "join_offer_id": offer.id }))
         .await
@@ -311,7 +313,7 @@ async fn the_stored_tenant_type_decides_the_join_after_the_tenant_changes(
     assert_eq!(tenancy::live_role(&person, team.id).await?, Some(TeamRoleName::Member));
     assert_eq!(
         Team::query()
-            .filter(Team::founded_by_user_id.eq(i64::try_from(person.id).unwrap()))
+            .filter(Team::chairman_id.eq(i64::try_from(person.id).unwrap()))
             .count()
             .await?,
         0
@@ -331,7 +333,7 @@ async fn a_paused_team_can_resume_an_unexpired_offer(app: laravel::Application) 
     work_in(team.id);
     let team = tenancy::pause_team(&operator, team).await?;
 
-    app.post("/join-offer-completions")
+    app.post("/admin/join-offer-completions")
         .acting_as(&person)
         .with_session(json!({ "join_offer_id": offer.id }))
         .await
@@ -345,7 +347,7 @@ async fn a_paused_team_can_resume_an_unexpired_offer(app: laravel::Application) 
 
     work_in(team.id);
     tenancy::resume_team(&operator, team).await?;
-    app.post("/join-offer-completions")
+    app.post("/admin/join-offer-completions")
         .acting_as(&person)
         .with_session(json!({ "join_offer_id": offer.id }))
         .await
@@ -366,7 +368,7 @@ async fn a_closed_team_or_tenant_stops_the_application_join(app: laravel::Applic
     work_in(team.id);
     tenancy::close_team(&owner, Team::query().find(team.id).await?.unwrap()).await?;
 
-    app.post("/join-offer-completions")
+    app.post("/admin/join-offer-completions")
         .acting_as(&person)
         .with_session(json!({ "join_offer_id": offer.id }))
         .await
@@ -387,7 +389,7 @@ async fn a_closed_team_or_tenant_stops_the_application_join(app: laravel::Applic
     work_in(other_team.id);
     tenancy::close_tenant(&other, other_tenant).await?;
 
-    app.post("/join-offer-completions")
+    app.post("/admin/join-offer-completions")
         .acting_as(&person)
         .with_session(json!({ "join_offer_id": other_offer.id }))
         .await
@@ -485,27 +487,29 @@ async fn working_in_one_team_stays_put_when_another_team_is_joined(app: laravel:
     let (_, member_offer) = approved(&away, &member_tenant, "ada@x.test", TenantType::Member).await?;
     let (_, founding_offer) = approved(&away, &founding_tenant, "bea@x.test", TenantType::Founding).await?;
 
-    app.post("/join-offer-completions")
+    app.post("/admin/join-offer-completions")
         .acting_as(&owner)
         .with_session(json!({ "join_offer_id": member_offer.id, "current_team_id": home.id }))
         .await
         .assert_ok()
         .assert_see("The member role was added.")
-        .assert_session_has("current_team_id", home.id);
+        .assert_see("You joined South Wind.")
+        .assert_session_missing("current_team_id");
     assert_eq!(tenancy::live_role(&owner, away.id).await?, Some(TeamRoleName::Member));
-    assert_eq!(tenancy::live_role(&owner, home.id).await?, Some(TeamRoleName::Owner));
+    assert_eq!(tenancy::live_role(&owner, home.id).await?, Some(TeamRoleName::Director));
     assert_eq!(User::query().filter(User::email.eq(&owner.email)).count().await?, 1);
 
     let founder = user().await?;
     let founder_home = team_for(&founder, "Home Wind", "home-wind").await?;
-    app.post("/join-offer-completions")
+    app.post("/admin/join-offer-completions")
         .acting_as(&founder)
         .with_session(json!({ "join_offer_id": founding_offer.id, "current_team_id": founder_home.id }))
         .form(fields(&[("name", "Found Wind"), ("slug", "found-wind")]))
         .await
         .assert_ok()
         .assert_see("Your team was created.")
-        .assert_session_has("current_team_id", founder_home.id);
+        .assert_see("You joined South Wind.")
+        .assert_session_missing("current_team_id");
     let founded = Team::query()
         .filter(Team::slug.eq("found-wind"))
         .first()
@@ -515,18 +519,19 @@ async fn working_in_one_team_stays_put_when_another_team_is_joined(app: laravel:
     assert!(tenancy::live_role(&founder, away.id).await?.is_none());
     assert_eq!(
         tenancy::live_role(&founder, founded.id).await?,
-        Some(TeamRoleName::Owner)
+        Some(TeamRoleName::Director)
     );
 
     let newcomer = user().await?;
     let (_, fresh) = approved(&away, &member_tenant, "cara@x.test", TenantType::Member).await?;
-    app.post("/join-offer-completions")
+    app.post("/admin/join-offer-completions")
         .acting_as(&newcomer)
         .with_session(json!({ "join_offer_id": fresh.id }))
         .await
         .assert_ok()
         .assert_see("The member role was added.")
-        .assert_session_has("current_team_id", away.id);
+        .assert_see("You joined South Wind.")
+        .assert_session_missing("current_team_id");
 
     Ok(())
 }
@@ -576,7 +581,7 @@ async fn an_invitation_joins_on_the_same_page(app: laravel::Application) -> lara
         .assert_dont_see_html("type=\"password\"");
     let created = callback_user(&app, &offer, "x-invited", "invited@x.test", Some("other@x.test")).await?;
     assert_eq!(created.email, "invited@x.test");
-    app.post("/join-offer-completions")
+    app.post("/admin/join-offer-completions")
         .acting_as(&created)
         .with_session(json!({ "join_offer_id": offer.id }))
         .await
@@ -585,7 +590,7 @@ async fn an_invitation_joins_on_the_same_page(app: laravel::Application) -> lara
     assert_eq!(tenancy::live_role(&created, team.id).await?, Some(TeamRoleName::Member));
     assert_eq!(
         Team::query()
-            .filter(Team::founded_by_user_id.eq(i64::try_from(created.id).unwrap()))
+            .filter(Team::chairman_id.eq(i64::try_from(created.id).unwrap()))
             .count()
             .await?,
         0
@@ -600,7 +605,7 @@ async fn an_invitation_joins_on_the_same_page(app: laravel::Application) -> lara
     work_in(team.id);
     let intern = callback_user(&app, &intern_offer, "x-intern", "intern@x.test", None).await?;
     assert_eq!(intern.email, "intern@x.test");
-    app.post("/join-offer-completions")
+    app.post("/admin/join-offer-completions")
         .acting_as(&intern)
         .with_session(json!({ "join_offer_id": intern_offer.id }))
         .await
@@ -619,7 +624,7 @@ async fn an_invitation_joins_on_the_same_page(app: laravel::Application) -> lara
         .unwrap();
     tenancy::pause_team(&operator, paused.clone()).await?;
     let paused_user = user().await?;
-    app.post("/join-offer-completions")
+    app.post("/admin/join-offer-completions")
         .acting_as(&paused_user)
         .with_session(json!({ "join_offer_id": paused_offer.id }))
         .await
@@ -647,7 +652,7 @@ async fn an_invitation_joins_on_the_same_page(app: laravel::Application) -> lara
         .await?
         .unwrap();
     tenancy::close_team(&owner, closed.clone()).await?;
-    app.post("/join-offer-completions")
+    app.post("/admin/join-offer-completions")
         .acting_as(&paused_user)
         .with_session(json!({ "join_offer_id": closed_offer.id }))
         .await

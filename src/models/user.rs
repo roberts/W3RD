@@ -8,6 +8,7 @@ use laravel::time::Timestamp;
 pub struct User {
     pub id: u64,
     pub name: String,
+    pub username: Option<String>,
     pub email: String,
     pub email_verified_at: Option<Timestamp>,
     pub provider: Option<String>,

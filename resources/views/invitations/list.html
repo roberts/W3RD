@@ -2,7 +2,7 @@
     {% for invitation in invitations %}
         <li class="flex items-center justify-between gap-4 border-b border-phosphor/15 py-3 last:border-b-0">
             <span>{{ invitation.email }} <span class="font-mono text-2xs text-mist">{{ invitation.role_name }}</span></span>
-            <form method="post" action="/invitations/{{ invitation.id }}" hx-post="/invitations/{{ invitation.id }}" hx-target="#invitations" hx-swap="innerHTML">
+            <form method="post" action="/admin/invitations/{{ invitation.id }}" hx-post="/admin/invitations/{{ invitation.id }}" hx-target="#invitations" hx-swap="innerHTML">
                 {{ csrf_field() }}
                 <input type="hidden" name="_method" value="DELETE">
                 <button type="submit" class="font-mono text-2xs text-mist">End</button>

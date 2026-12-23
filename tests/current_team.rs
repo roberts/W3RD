@@ -40,20 +40,20 @@ async fn switching_replaces_the_working_team_and_a_second_join_leaves_it(app: Ap
         .with_session(session(first.id))
         .await
         .assert_ok()
-        .assert_see("owner · First Wind")
-        .assert_dont_see("owner · Second Wind");
+        .assert_see("director · First Wind")
+        .assert_dont_see("director · Second Wind");
 
     app.get(format!("/teams/{}", second.slug))
         .acting_as(&owner)
         .with_session(session(first.id))
         .await
         .assert_not_found()
-        .assert_see("owner · First Wind")
+        .assert_see("director · First Wind")
         .assert_dont_see("open tenants");
 
     let second_id = second.id.to_string();
     let switched = app
-        .patch("/current-team")
+        .patch("/admin/current-team")
         .acting_as(&owner)
         .with_session(session(first.id))
         .form([("team_id", second_id.as_str())])
@@ -67,8 +67,8 @@ async fn switching_replaces_the_working_team_and_a_second_join_leaves_it(app: Ap
         .with_cookies_from(&switched)
         .await
         .assert_ok()
-        .assert_see("owner · Second Wind")
-        .assert_dont_see("owner · First Wind");
+        .assert_see("director · Second Wind")
+        .assert_dont_see("director · First Wind");
 
     let other = user().await?;
     let elsewhere = team_for(&other, "Elsewhere", "elsewhere").await?;
@@ -85,8 +85,8 @@ async fn switching_replaces_the_working_team_and_a_second_join_leaves_it(app: Ap
         .with_session(session(first.id))
         .await
         .assert_ok()
-        .assert_see("owner · First Wind")
-        .assert_dont_see("owner · Elsewhere");
+        .assert_see("director · First Wind")
+        .assert_dont_see("director · Elsewhere");
 
     Ok(())
 }

@@ -43,7 +43,7 @@ async fn a_new_team_has_no_tenants_and_its_owner_cannot_add_one(app: Application
 
     assert_eq!(Tenant::query().filter(Tenant::team_id.eq(team.id)).count().await?, 0);
     let team_id = team.id.to_string();
-    app.post("/tenant-approvals")
+    app.post("/admin/tenant-approvals")
         .acting_as(&owner)
         .with_session(session(team.id))
         .form(fields(&[
@@ -71,7 +71,7 @@ async fn an_admin_owner_approves_tenants_without_joining_that_team(app: Applicat
         ("First Brand", "first-brand", "first.example"),
         ("Second Brand", "second-brand", "second.example"),
     ] {
-        app.post("/tenant-approvals")
+        app.post("/admin/tenant-approvals")
             .acting_as(&operator)
             .form(fields(&[
                 ("team_id", team_id.as_str()),
@@ -87,8 +87,8 @@ async fn an_admin_owner_approves_tenants_without_joining_that_team(app: Applicat
 
     assert!(tenancy::live_role(&operator, team.id).await?.is_none());
 
-    for viewer in [&owner, &member, &intern] {
-        app.get("/tenants")
+    for viewer in [&owner, &member] {
+        app.get("/admin/tenants")
             .acting_as(viewer)
             .with_session(session(team.id))
             .await
@@ -99,11 +99,16 @@ async fn an_admin_owner_approves_tenants_without_joining_that_team(app: Applicat
             .assert_see("second.example");
     }
 
-    app.get("/memberships")
+    app.get("/admin/tenants")
         .acting_as(&intern)
         .with_session(session(team.id))
         .await
-        .assert_forbidden();
+        .assert_redirect_to("/account");
+    app.get("/admin/memberships")
+        .acting_as(&intern)
+        .with_session(session(team.id))
+        .await
+        .assert_redirect_to("/account");
 
     Ok(())
 }
@@ -116,7 +121,7 @@ async fn a_bare_domain_is_one_hostname_and_may_stay_empty(app: Application) -> l
 
     let team_id = team.id.to_string();
     for domain in ["www.drewroberts.com", "https://drewroberts.com", "drewroberts.com/join"] {
-        app.post("/tenant-approvals")
+        app.post("/admin/tenant-approvals")
             .acting_as(&operator)
             .form(fields(&[
                 ("team_id", team_id.as_str()),
@@ -129,7 +134,7 @@ async fn a_bare_domain_is_one_hostname_and_may_stay_empty(app: Application) -> l
             .assert_invalid(&["domain"]);
     }
 
-    app.post("/tenant-approvals")
+    app.post("/admin/tenant-approvals")
         .acting_as(&operator)
         .form(fields(&[
             ("team_id", team_id.as_str()),
@@ -140,7 +145,7 @@ async fn a_bare_domain_is_one_hostname_and_may_stay_empty(app: Application) -> l
         ]))
         .await
         .assert_redirect();
-    app.post("/tenant-approvals")
+    app.post("/admin/tenant-approvals")
         .acting_as(&operator)
         .form(fields(&[
             ("team_id", team_id.as_str()),
@@ -153,7 +158,7 @@ async fn a_bare_domain_is_one_hostname_and_may_stay_empty(app: Application) -> l
         .assert_invalid(&["domain"]);
 
     for (name, slug) in [("Quiet", "quiet"), ("Quieter", "quieter")] {
-        app.post("/tenant-approvals")
+        app.post("/admin/tenant-approvals")
             .acting_as(&operator)
             .form(fields(&[
                 ("team_id", team_id.as_str()),
@@ -196,11 +201,12 @@ async fn another_team_cannot_see_a_tenant_name(app: Application) -> laravel::Res
             github_repo: None,
             step_one_choices: None,
             step_two_choices: None,
+            priority: None,
         },
     )
     .await?;
 
-    app.get(format!("/tenants/{}", tenant.id))
+    app.get(format!("/admin/tenants/{}", tenant.id))
         .acting_as(&other)
         .with_session(session(elsewhere.id))
         .await
@@ -227,6 +233,7 @@ async fn member_and_founding_joins_follow_the_tenant_type(app: Application) -> l
             github_repo: None,
             step_one_choices: None,
             step_two_choices: None,
+            priority: None,
         },
     )
     .await?;
@@ -241,6 +248,7 @@ async fn member_and_founding_joins_follow_the_tenant_type(app: Application) -> l
             github_repo: None,
             step_one_choices: None,
             step_two_choices: None,
+            priority: None,
         },
     )
     .await?;
@@ -287,7 +295,7 @@ async fn member_and_founding_joins_follow_the_tenant_type(app: Application) -> l
     assert!(tenancy::live_role(&founder, team.id).await?.is_none());
     assert_eq!(
         tenancy::live_role(&founder, founded.id).await?,
-        Some(TeamRoleName::Owner)
+        Some(TeamRoleName::Director)
     );
     let source = Tenant::query().find(founding_tenant.id).await?.unwrap();
     assert_eq!(source.team_id, team.id);
@@ -305,19 +313,22 @@ async fn member_and_founding_joins_follow_the_tenant_type(app: Application) -> l
     assert_eq!(again.id, founded.id);
     assert_eq!(
         Team::query()
-            .filter(Team::founded_by_user_id.eq(i64::try_from(founder.id).unwrap()))
+            .filter(
+                Team::chairman_id.eq(i64::try_from(founder.id).unwrap())
+                    & Team::source_tenant_id.eq(founding_tenant.id),
+            )
             .count()
             .await?,
         1
     );
 
-    app.delete(format!("/tenants/{}", member_tenant.id))
+    app.delete(format!("/admin/tenants/{}", member_tenant.id))
         .acting_as(&owner)
         .with_session(session(team.id))
         .await
         .assert_redirect()
         .assert_session_has("status", "Tenant closed.");
-    app.get("/tenants")
+    app.get("/admin/tenants")
         .acting_as(&owner)
         .with_session(session(team.id))
         .await
@@ -348,6 +359,7 @@ async fn the_owner_stores_choice_documents_and_other_people_cannot(app: Applicat
             github_repo: None,
             step_one_choices: None,
             step_two_choices: None,
+            priority: None,
         },
     )
     .await?;
@@ -356,8 +368,8 @@ async fn the_owner_stores_choice_documents_and_other_people_cannot(app: Applicat
         tenant_id: tenant.id,
         email: "ada@x.test".to_owned(),
         applicant_name: "Ada".to_owned(),
-        specialty: "design".to_owned(),
-        objective: "site".to_owned(),
+        specialty: Some("design".to_owned()),
+        objective: Some("site".to_owned()),
         form: ApplicationForm::Niche,
         status: ApplicationStatus::Started,
     })
@@ -365,7 +377,7 @@ async fn the_owner_stores_choice_documents_and_other_people_cannot(app: Applicat
 
     let step_one = r#"[{"specialty":"design","objectives":["site","brand"]}]"#;
     let step_two = r#"[{"key":"timeline","label":"Timeline","choices":["soon","later"]},{"key":"stage","label":"Stage","choices":["idea"]},{"key":"budget","label":"Budget","choices":["small"]}]"#;
-    app.patch(format!("/tenants/{}", tenant.id))
+    app.patch(format!("/admin/tenants/{}", tenant.id))
         .acting_as(&owner)
         .with_session(session(team.id))
         .form(fields(&[
@@ -399,7 +411,7 @@ async fn the_owner_stores_choice_documents_and_other_people_cannot(app: Applicat
         Some(3)
     );
 
-    app.patch(format!("/tenants/{}", tenant.id))
+    app.patch(format!("/admin/tenants/{}", tenant.id))
         .acting_as(&owner)
         .with_session(session(team.id))
         .form(fields(&[
@@ -420,7 +432,7 @@ async fn the_owner_stores_choice_documents_and_other_people_cannot(app: Applicat
     assert_eq!(unchanged.step_two_choices, stored.step_two_choices);
     assert_eq!(unchanged.domain.as_deref(), Some("drewroberts.com"));
 
-    for person in [&member, &intern, &operator] {
+    for person in [&member, &operator] {
         let working = if person.id == operator.id {
             Team::query()
                 .filter(Team::is_primary.eq(true))
@@ -431,7 +443,7 @@ async fn the_owner_stores_choice_documents_and_other_people_cannot(app: Applicat
         } else {
             team.id
         };
-        app.patch(format!("/tenants/{}", tenant.id))
+        app.patch(format!("/admin/tenants/{}", tenant.id))
             .acting_as(person)
             .with_session(session(working))
             .form(fields(&[
@@ -445,6 +457,19 @@ async fn the_owner_stores_choice_documents_and_other_people_cannot(app: Applicat
             .await
             .assert_not_found();
     }
+    app.patch(format!("/admin/tenants/{}", tenant.id))
+        .acting_as(&intern)
+        .with_session(session(team.id))
+        .form(fields(&[
+            ("name", "Taken Over"),
+            ("slug", "taken-over"),
+            ("tenant_type", "founding"),
+            ("domain", "taken.example"),
+            ("step_one_choices", r#"[{"specialty":"other","objectives":["no"]}]"#),
+            ("step_two_choices", step_two),
+        ]))
+        .await
+        .assert_redirect_to("/account");
     let guarded = Tenant::query().find(tenant.id).await?.unwrap();
     assert_eq!(guarded.domain.as_deref(), Some("drewroberts.com"));
     assert_eq!(guarded.name, "Quiet Brand");
@@ -461,10 +486,11 @@ async fn the_owner_stores_choice_documents_and_other_people_cannot(app: Applicat
             github_repo: None,
             step_one_choices: None,
             step_two_choices: None,
+            priority: None,
         },
     )
     .await?;
-    app.patch(format!("/tenants/{}", other.id))
+    app.patch(format!("/admin/tenants/{}", other.id))
         .acting_as(&owner)
         .with_session(session(team.id))
         .form(fields(&[
@@ -480,7 +506,7 @@ async fn the_owner_stores_choice_documents_and_other_people_cannot(app: Applicat
         Some("other.example")
     );
 
-    app.patch(format!("/tenants/{}", tenant.id))
+    app.patch(format!("/admin/tenants/{}", tenant.id))
         .acting_as(&owner)
         .with_session(session(team.id))
         .form(fields(&[
@@ -496,7 +522,7 @@ async fn the_owner_stores_choice_documents_and_other_people_cannot(app: Applicat
         .assert_redirect();
     assert!(Tenant::query().find(tenant.id).await?.unwrap().domain.is_none());
 
-    app.patch(format!("/tenants/{}", tenant.id))
+    app.patch(format!("/admin/tenants/{}", tenant.id))
         .acting_as(&owner)
         .with_session(session(team.id))
         .form(fields(&[
@@ -522,6 +548,70 @@ async fn the_owner_stores_choice_documents_and_other_people_cannot(app: Applicat
         Tenant::query().find(tenant.id).await?.unwrap().github_repo.as_deref(),
         Some("drewroberts/website")
     );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_a_director_of_w3rd_frens_can_edit_priority(app: Application) -> laravel::Result<()> {
+    let operator = operator().await?;
+    let owner = user().await?;
+    let team = team_for(&owner, "North Wind", "north-wind").await?;
+    let tenant = create!(Tenant {
+        team_id: team.id,
+        name: "Quiet Brand".to_owned(),
+        slug: "quiet-brand".to_owned(),
+        tenant_type: TenantType::Member,
+        domain: Some("quiet.example".to_owned()),
+        priority: 10,
+    })
+    .await?;
+
+    app.get(format!("/admin/tenants/{}/edit", tenant.id))
+        .acting_as(&owner)
+        .with_session(session(team.id))
+        .await
+        .assert_ok()
+        .assert_dont_see("Priority");
+    app.patch(format!("/admin/tenants/{}", tenant.id))
+        .acting_as(&owner)
+        .with_session(session(team.id))
+        .form(fields(&[
+            ("name", "Quiet Brand"),
+            ("slug", "quiet-brand"),
+            ("tenant_type", "member"),
+            ("domain", "quiet.example"),
+            ("priority", "40"),
+        ]))
+        .await
+        .assert_invalid(&["priority"]);
+    assert_eq!(Tenant::query().find(tenant.id).await?.unwrap().priority, 10);
+
+    let primary = tenancy::primary_team().await?.unwrap();
+    work_in(primary.id);
+    let invitation = tenancy::invite(&operator, &primary, owner.email.clone(), InvitationRole::Member).await?;
+    tenancy::accept_invitation(&owner, invitation.id, &Memory::new(None)).await?;
+    tenancy::change_role(&operator, &primary, &owner, TeamRoleName::Director).await?;
+
+    app.get(format!("/admin/tenants/{}/edit", tenant.id))
+        .acting_as(&owner)
+        .with_session(session(team.id))
+        .await
+        .assert_ok()
+        .assert_see("Priority");
+    app.patch(format!("/admin/tenants/{}", tenant.id))
+        .acting_as(&owner)
+        .with_session(session(team.id))
+        .form(fields(&[
+            ("name", "Quiet Brand"),
+            ("slug", "quiet-brand"),
+            ("tenant_type", "member"),
+            ("domain", "quiet.example"),
+            ("priority", "40"),
+        ]))
+        .await
+        .assert_redirect();
+    assert_eq!(Tenant::query().find(tenant.id).await?.unwrap().priority, 40);
 
     Ok(())
 }

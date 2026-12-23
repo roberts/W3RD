@@ -20,7 +20,7 @@ pub async fn index(user: Authenticated<User>, request: Request) -> laravel::Resu
     }
 
     let people = tenancy::roster(team_id).await?;
-    let can_administer = tenancy::live_role(&user, team_id).await? == Some(TeamRoleName::Owner);
+    let can_administer = tenancy::live_role(&user, team_id).await? == Some(TeamRoleName::Director);
     let fragment = view("memberships.list", data! { people, can_administer });
     if request.header("hx-request").is_some() {
         return Ok(fragment.into_response());

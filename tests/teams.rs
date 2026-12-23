@@ -94,7 +94,7 @@ async fn a_working_record_inherits_the_team_and_an_empty_scope_stores_nothing(ap
     let team = team_for(&owner, "North Wind", "north-wind").await?;
     let queue = queue::fake();
 
-    app.post("/team-records")
+    app.post("/admin/team-records")
         .acting_as(&owner)
         .with_session(session(team.id))
         .form([("title", "Kept note")])
@@ -104,7 +104,7 @@ async fn a_working_record_inherits_the_team_and_an_empty_scope_stores_nothing(ap
     queue.assert_pushed_where::<StoreWorkingNote>(|job| job.title == "Kept note");
     drop(queue);
 
-    app.post("/team-records")
+    app.post("/admin/team-records")
         .acting_as(&owner)
         .with_session(session(team.id))
         .form([("title", "Stored note")])
@@ -119,7 +119,7 @@ async fn a_working_record_inherits_the_team_and_an_empty_scope_stores_nothing(ap
     assert_eq!(stored.team_id, team.id);
 
     let outsider = user().await?;
-    app.post("/team-records")
+    app.post("/admin/team-records")
         .acting_as(&outsider)
         .form([("title", "Orphan note")])
         .await

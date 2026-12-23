@@ -21,7 +21,7 @@ async fn an_invitation_is_the_same_whether_the_email_has_an_account(app: Applica
     let known = tenancy::invite(&owner, &team, existing.email.clone(), InvitationRole::Member).await?;
     let fresh = tenancy::invite(&owner, &team, "fresh@example.com".to_owned(), InvitationRole::Intern).await?;
 
-    app.post("/invitations")
+    app.post("/admin/invitations")
         .acting_as(&owner)
         .with_session(session(team.id))
         .form([("email", "again@example.com"), ("role_name", "member")])
@@ -56,8 +56,8 @@ async fn accepting_adds_the_offered_role_and_keeps_the_working_team(app: Applica
         .with_session(session(home.id))
         .await
         .assert_ok()
-        .assert_see("owner · Home Wind")
-        .assert_dont_see("owner · North Wind");
+        .assert_see("director · Home Wind")
+        .assert_dont_see("director · North Wind");
 
     Ok(())
 }
@@ -71,7 +71,7 @@ async fn an_invitation_expires_after_seven_days(app: Application) -> laravel::Re
     let invitation = tenancy::invite(&owner, &team, member.email.clone(), InvitationRole::Intern).await?;
 
     let _clock = app.travel(8.days());
-    app.post(format!("/invitation-acceptances/{}", invitation.id))
+    app.post(format!("/admin/invitation-acceptances/{}", invitation.id))
         .acting_as(&member)
         .await
         .assert_invalid(&["invitation"]);
@@ -89,7 +89,7 @@ async fn a_revoked_or_duplicate_invitation_does_not_add_a_second_membership(app:
     let duplicate = tenancy::invite(&owner, &team, "once@example.com".to_owned(), InvitationRole::Intern).await;
     assert!(duplicate.is_err());
 
-    app.delete(format!("/invitations/{}", invitation.id))
+    app.delete(format!("/admin/invitations/{}", invitation.id))
         .acting_as(&owner)
         .with_session(session(team.id))
         .await

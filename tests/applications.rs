@@ -53,8 +53,8 @@ async fn application_for(
         tenant_id: tenant.id,
         email: email.to_owned(),
         applicant_name: name.to_owned(),
-        specialty: "design".to_owned(),
-        objective: "site".to_owned(),
+        specialty: Some("design".to_owned()),
+        objective: Some("site".to_owned()),
         form: ApplicationForm::Niche,
         status: status,
         brief: Some("A stored brief".to_owned()),
@@ -101,10 +101,10 @@ async fn every_role_can_read_the_working_team_and_only_the_owner_decides(
     .await?;
     let operator = operator().await?;
 
-    app.get("/applications").await.assert_redirect_to("/login");
+    app.get("/admin/applications").await.assert_redirect_to("/login");
 
-    for viewer in [&owner, &member, &intern] {
-        app.get("/applications")
+    for viewer in [&owner, &member] {
+        app.get("/admin/applications")
             .acting_as(viewer)
             .with_session(session(team.id))
             .await
@@ -115,8 +115,13 @@ async fn every_role_can_read_the_working_team_and_only_the_owner_decides(
             .assert_see("started")
             .assert_dont_see("Secret Ada");
     }
+    app.get("/admin/applications")
+        .acting_as(&intern)
+        .with_session(session(team.id))
+        .await
+        .assert_redirect_to("/account");
 
-    app.get(format!("/applications/{}", submitted.id))
+    app.get(format!("/admin/applications/{}", submitted.id))
         .acting_as(&member)
         .with_session(session(team.id))
         .await
@@ -127,40 +132,43 @@ async fn every_role_can_read_the_working_team_and_only_the_owner_decides(
         .assert_see("A stored brief")
         .assert_see("kept-handle");
 
-    app.get(format!("/applications/{}", started.id))
+    app.get(format!("/admin/applications/{}", started.id))
         .acting_as(&owner)
         .with_session(session(team.id))
         .await
         .assert_ok()
         .assert_dont_see("Approve");
 
-    app.get(format!("/applications/{}", secret.id))
+    app.get(format!("/admin/applications/{}", secret.id))
         .acting_as(&owner)
         .with_session(session(team.id))
         .await
         .assert_not_found()
         .assert_dont_see("Secret Ada");
-    app.get(format!("/applications/{}", submitted.id))
+    app.get(format!("/admin/applications/{}", submitted.id))
         .acting_as(&operator)
         .with_session(session(team.id))
         .await
         .assert_not_found()
         .assert_dont_see("Submitted Ada");
 
-    for actor in [&member, &intern] {
-        for path in [
-            "application-approvals",
-            "application-declines",
-            "application-join-offers",
-        ] {
-            app.post(format!("/{path}/{}", submitted.id))
-                .acting_as(actor)
-                .with_session(session(team.id))
-                .await
-                .assert_forbidden();
-        }
+    for path in [
+        "application-approvals",
+        "application-declines",
+        "application-join-offers",
+    ] {
+        app.post(format!("/admin/{path}/{}", submitted.id))
+            .acting_as(&member)
+            .with_session(session(team.id))
+            .await
+            .assert_forbidden();
+        app.post(format!("/admin/{path}/{}", submitted.id))
+            .acting_as(&intern)
+            .with_session(session(team.id))
+            .await
+            .assert_redirect_to("/account");
     }
-    app.post(format!("/application-approvals/{}", secret.id))
+    app.post(format!("/admin/application-approvals/{}", secret.id))
         .acting_as(&owner)
         .with_session(session(team.id))
         .await
@@ -206,7 +214,7 @@ async fn the_owner_approves_once_declines_without_mail_and_can_send_a_new_link(
     let queue = queue::fake();
     let users_before = User::query().count().await?;
 
-    app.post(format!("/application-approvals/{}", started.id))
+    app.post(format!("/admin/application-approvals/{}", started.id))
         .acting_as(&owner)
         .with_session(session(team.id))
         .await
@@ -216,7 +224,7 @@ async fn the_owner_approves_once_declines_without_mail_and_can_send_a_new_link(
         ApplicationStatus::Started
     );
 
-    app.post(format!("/application-approvals/{}", submitted.id))
+    app.post(format!("/admin/application-approvals/{}", submitted.id))
         .acting_as(&owner)
         .with_session(session(team.id))
         .header("hx-request", "true")
@@ -249,8 +257,8 @@ async fn the_owner_approves_once_declines_without_mail_and_can_send_a_new_link(
     });
 
     work_in(team.id);
-    tenancy::change_role(&owner, &team, &member, TeamRoleName::Owner).await?;
-    app.post(format!("/application-approvals/{}", submitted.id))
+    tenancy::change_role(&owner, &team, &member, TeamRoleName::Director).await?;
+    app.post(format!("/admin/application-approvals/{}", submitted.id))
         .acting_as(&member)
         .with_session(session(team.id))
         .await
@@ -260,7 +268,7 @@ async fn the_owner_approves_once_declines_without_mail_and_can_send_a_new_link(
     assert_eq!(still.decided_at, approved.decided_at);
     mail.assert_queued_times::<ApplicationApproved>(1);
 
-    app.post(format!("/application-declines/{}", declined.id))
+    app.post(format!("/admin/application-declines/{}", declined.id))
         .acting_as(&owner)
         .with_session(session(team.id))
         .await
@@ -279,7 +287,7 @@ async fn the_owner_approves_once_declines_without_mail_and_can_send_a_new_link(
     assert_eq!(User::query().count().await?, users_before);
     mail.assert_queued_times::<ApplicationApproved>(1);
 
-    app.post(format!("/application-join-offers/{}", submitted.id))
+    app.post(format!("/admin/application-join-offers/{}", submitted.id))
         .acting_as(&owner)
         .with_session(session(team.id))
         .await
@@ -353,7 +361,7 @@ async fn a_person_sees_only_the_applications_for_the_team_they_are_working_in(
     }
 
     assert_eq!(Tenant::query().count().await?, 1002);
-    app.get("/applications")
+    app.get("/admin/applications")
         .acting_as(&owner)
         .with_session(session(first.id))
         .await
@@ -361,6 +369,117 @@ async fn a_person_sees_only_the_applications_for_the_team_they_are_working_in(
         .assert_see("Visible Ada")
         .assert_dont_see("Hidden Ada")
         .assert_dont_see("Secret Brand");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_director_shelves_a_submitted_application_and_can_still_decide_it(
+    app: laravel::Application,
+) -> laravel::Result<()> {
+    let owner = user().await?;
+    let team = team_for(&owner, "North Wind", "north-wind").await?;
+    let member = person(&owner, &team, app::models::InvitationRole::Member).await?;
+    let intern = person(&owner, &team, app::models::InvitationRole::Intern).await?;
+    let tenant = tenant_for(&team, "Quiet Brand", "quiet-brand").await?;
+    let submitted = application_for(&team, &tenant, "ada@x.test", "Shelf Ada", ApplicationStatus::Submitted).await?;
+    let started = application_for(
+        &team,
+        &tenant,
+        "start@x.test",
+        "Still Started",
+        ApplicationStatus::Started,
+    )
+    .await?;
+    let elsewhere_owner = user().await?;
+    let elsewhere = team_for(&elsewhere_owner, "South Wind", "south-wind").await?;
+    let secret = application_for(
+        &elsewhere,
+        &tenant_for(&elsewhere, "Secret Brand", "secret-brand").await?,
+        "secret@x.test",
+        "Secret Shelf",
+        ApplicationStatus::Submitted,
+    )
+    .await?;
+    let mail = mail::fake();
+
+    app.post(format!("/admin/application-shelves/{}", submitted.id))
+        .acting_as(&member)
+        .with_session(session(team.id))
+        .await
+        .assert_forbidden();
+    app.get("/admin/applications")
+        .acting_as(&intern)
+        .with_session(session(team.id))
+        .await
+        .assert_redirect_to("/account");
+    app.post(format!("/admin/application-shelves/{}", secret.id))
+        .acting_as(&owner)
+        .with_session(session(team.id))
+        .await
+        .assert_not_found()
+        .assert_dont_see("Secret Shelf");
+
+    app.post(format!("/admin/application-shelves/{}", submitted.id))
+        .acting_as(&owner)
+        .with_session(session(team.id))
+        .await
+        .assert_redirect();
+    let shelved = Application::query().find(submitted.id).await?.unwrap();
+    assert_eq!(shelved.status, ApplicationStatus::Shelved);
+    assert_eq!(shelved.decided_by_user_id, Some(i64::try_from(owner.id).unwrap()));
+    app.post(format!("/admin/application-shelves/{}", started.id))
+        .acting_as(&owner)
+        .with_session(session(team.id))
+        .await
+        .assert_redirect();
+    assert_eq!(
+        Application::query().find(started.id).await?.unwrap().status,
+        ApplicationStatus::Started
+    );
+    mail.assert_nothing_sent();
+
+    app.post(format!("/admin/application-approvals/{}", submitted.id))
+        .acting_as(&owner)
+        .with_session(session(team.id))
+        .await
+        .assert_redirect();
+    assert_eq!(
+        Application::query().find(submitted.id).await?.unwrap().status,
+        ApplicationStatus::Approved
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_director_declines_a_shelved_application_without_a_team_or_another_mail(
+    app: laravel::Application,
+) -> laravel::Result<()> {
+    let owner = user().await?;
+    let team = team_for(&owner, "North Wind", "north-wind").await?;
+    let tenant = tenant_for(&team, "Quiet Brand", "quiet-brand").await?;
+    let submitted = application_for(&team, &tenant, "ada@x.test", "Shelf Ada", ApplicationStatus::Submitted).await?;
+    let teams = Team::query().count().await?;
+    let mail = mail::fake();
+
+    app.post(format!("/admin/application-shelves/{}", submitted.id))
+        .acting_as(&owner)
+        .with_session(session(team.id))
+        .await
+        .assert_redirect();
+    app.post(format!("/admin/application-declines/{}", submitted.id))
+        .acting_as(&owner)
+        .with_session(session(team.id))
+        .await
+        .assert_redirect();
+
+    let declined = Application::query().find(submitted.id).await?.unwrap();
+    assert_eq!(declined.status, ApplicationStatus::Declined);
+    assert_eq!(declined.decided_by_user_id, Some(i64::try_from(owner.id).unwrap()));
+    assert!(declined.decided_at.is_some());
+    assert_eq!(Team::query().count().await?, teams);
+    mail.assert_nothing_sent();
 
     Ok(())
 }

@@ -1,0 +1,20 @@
+{% extends "layouts.app" %}
+
+{% block title %}Admin · {{ working.name }}{% endblock %}
+
+{% block content %}
+    <main class="mx-auto w-full max-w-xl px-6 py-12">
+        <h1 class="text-3xl font-medium tracking-tight">{{ working.name }}</h1>
+        <p class="mt-3 font-mono text-2xs text-phosphor">{{ application_count }} applications · {{ project_count }} projects · {{ invitation_count }} invitations</p>
+        <ul class="mt-8 border-y border-phosphor/20">
+            {% for item in items %}
+                <li class="flex items-center justify-between gap-4 border-b border-phosphor/15 py-3 last:border-b-0">
+                    <a href="{{ item.href }}" class="text-ink">{{ item.title }}</a>
+                    <span class="font-mono text-2xs text-mist">{{ item.team_name }}</span>
+                </li>
+            {% else %}
+                <li class="py-3 text-mist">Nothing is waiting.</li>
+            {% endfor %}
+        </ul>
+    </main>
+{% endblock %}

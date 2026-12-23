@@ -1,12 +1,13 @@
 use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 
-/// How an approved application joins. A later project type is not a variant and adds no membership.
+/// How an approved application is handled. `project` creates a project and no membership.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
 #[serde(rename_all = "snake_case")]
 pub enum TenantType {
     Member,
     Founding,
+    Project,
 }
 
 impl TenantType {
@@ -14,6 +15,7 @@ impl TenantType {
         match self {
             Self::Member => "member",
             Self::Founding => "founding",
+            Self::Project => "project",
         }
     }
 }
@@ -109,7 +111,7 @@ pub fn permission_names() -> &'static [&'static str] {
 
 pub fn permissions_for(role: &str) -> &'static [&'static str] {
     match role {
-        "owner" => &[
+        "director" => &[
             "team.view",
             "team.update",
             "team.close",

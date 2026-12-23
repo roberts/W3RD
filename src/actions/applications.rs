@@ -11,6 +11,7 @@ use serde_json::Value;
 use crate::actions::tenancy::{self, TeamMemory};
 use crate::http::handlers::join_offers;
 use crate::mail::application_approved::ApplicationApproved;
+use crate::mail::application_received::ApplicationReceived;
 use crate::models::{
     Application, ApplicationForm, ApplicationStatus, Invitation, JoinOffer, Team, TeamRoleName, Tenant, User,
 };
@@ -62,6 +63,12 @@ pub enum PublicWrite {
     Saved,
     AlreadySubmitted,
     JoinWaiting,
+}
+
+pub struct LaunchDraft {
+    pub team_name: String,
+    pub team_slug: String,
+    pub pitch: String,
 }
 
 pub struct StepDraft {
@@ -158,7 +165,10 @@ pub async fn email_gate(tenant_id: i64, email: &str) -> laravel::Result<Option<P
     if rows.iter().any(|row| row.status == ApplicationStatus::Approved) {
         return Ok(Some(PublicWrite::JoinWaiting));
     }
-    if rows.iter().any(|row| row.status == ApplicationStatus::Submitted) {
+    if rows
+        .iter()
+        .any(|row| matches!(row.status, ApplicationStatus::Submitted | ApplicationStatus::Shelved))
+    {
         return Ok(Some(PublicWrite::AlreadySubmitted));
     }
     Ok(None)
@@ -178,15 +188,18 @@ pub async fn save_step_one(tenant: &Tenant, specialty: &str, draft: StepDraft) -
         if rows.iter().any(|row| row.status == ApplicationStatus::Approved) {
             return Ok(PublicWrite::JoinWaiting);
         }
-        if rows.iter().any(|row| row.status == ApplicationStatus::Submitted) {
+        if rows
+            .iter()
+            .any(|row| matches!(row.status, ApplicationStatus::Submitted | ApplicationStatus::Shelved))
+        {
             return Ok(PublicWrite::AlreadySubmitted);
         }
         if let Some(mut row) = rows.into_iter().find(|row| row.status == ApplicationStatus::Started) {
             update!(row {
                 applicant_name: name,
                 email: email,
-                specialty: specialty,
-                objective: objective,
+                specialty: Some(specialty),
+                objective: Some(objective),
                 campaign: campaign,
             })
             .await?;
@@ -198,8 +211,8 @@ pub async fn save_step_one(tenant: &Tenant, specialty: &str, draft: StepDraft) -
             tenant_id: tenant_id,
             email: email,
             applicant_name: name,
-            specialty: specialty,
-            objective: objective,
+            specialty: Some(specialty),
+            objective: Some(objective),
             campaign: campaign,
             form: ApplicationForm::Niche,
             status: ApplicationStatus::Started,
@@ -228,26 +241,31 @@ pub async fn save_step_two(
     let tenant_id = tenant.id;
     let specialty = specialty.to_owned();
 
-    db::transaction(async |_| {
+    let saved = db::transaction(async |_| {
         let rows = locked_rows(tenant_id, &email).await?;
         if rows.iter().any(|row| row.status == ApplicationStatus::Approved) {
             return Ok(PublicWrite::JoinWaiting);
         }
-        if rows.iter().any(|row| row.status == ApplicationStatus::Submitted) {
+        if rows
+            .iter()
+            .any(|row| matches!(row.status, ApplicationStatus::Submitted | ApplicationStatus::Shelved))
+        {
             return Ok(PublicWrite::AlreadySubmitted);
         }
         let Some(mut row) = rows.into_iter().find(|row| row.status == ApplicationStatus::Started) else {
             return Err(field_error("step", "Complete the first step before sending the rest."));
         };
-        if row.specialty != specialty {
+        if row.specialty.as_deref() != Some(specialty.as_str()) {
             return Err(field_error("specialty", "This form is for a different specialty."));
         }
+        let submitted_at = Some(laravel::now());
         if let Some(campaign) = campaign {
             update!(row {
                 step_two_answers: Some(answers),
                 brief: Some(brief),
                 campaign: Some(campaign),
                 status: ApplicationStatus::Submitted,
+                submitted_at: submitted_at,
             })
             .await?;
         } else {
@@ -255,25 +273,49 @@ pub async fn save_step_two(
                 step_two_answers: Some(answers),
                 brief: Some(brief),
                 status: ApplicationStatus::Submitted,
+                submitted_at: submitted_at,
             })
             .await?;
         }
         Ok(PublicWrite::Saved)
     })
-    .await
+    .await?;
+    if matches!(saved, PublicWrite::Saved) {
+        queue_receipt(&email, &tenant.name).await?;
+    }
+
+    Ok(saved)
 }
 
-pub async fn approve(user: &User, application_id: i64) -> laravel::Result<JoinOffer> {
+pub async fn approve(user: &User, application_id: i64, team_slug: Option<String>) -> laravel::Result<()> {
     let decided_by = model_id(user)?;
-    let (application, offer, tenant) = db::transaction(async |_| {
+    let queued = db::transaction(async |_| {
         let mut application = locked_application(application_id).await?;
-        if application.status != ApplicationStatus::Submitted {
+        if !matches!(
+            application.status,
+            ApplicationStatus::Submitted | ApplicationStatus::Shelved
+        ) {
             return Err(field_error("application", "This application already has a decision."));
         }
         let tenant = Tenant::query()
             .find(application.tenant_id)
             .await?
             .ok_or_else(|| laravel::abort(404))?;
+        if application.form == ApplicationForm::Launch {
+            approve_launch(decided_by, &mut application, team_slug).await?;
+            return Ok(None);
+        }
+        if tenant.tenant_type == TenantType::Project {
+            crate::actions::projects::open_from_application(user, &application).await?;
+            update!(application {
+                status: ApplicationStatus::Accepted,
+                decided_by_user_id: Some(decided_by),
+                decided_at: laravel::now(),
+                tenant_type_at_approval: Some(tenant.tenant_type),
+            })
+            .await?;
+            return Ok(None);
+        }
         let now = laravel::now();
         update!(application {
             status: ApplicationStatus::Approved,
@@ -287,22 +329,28 @@ pub async fn approve(user: &User, application_id: i64) -> laravel::Result<JoinOf
             expires_at: now.plus(7.days()),
         })
         .await?;
-        Ok((application, offer, tenant))
+        Ok(Some((application, offer, tenant)))
     })
     .await?;
-    let team = Team::query()
-        .find(application.team_id)
-        .await?
-        .ok_or_else(|| laravel::abort(404))?;
-    queue_approval(&application, &offer, &team, &tenant).await?;
-    Ok(offer)
+    if let Some((application, offer, tenant)) = queued {
+        let team = Team::query()
+            .find(application.team_id)
+            .await?
+            .ok_or_else(|| laravel::abort(404))?;
+        queue_approval(&application, &offer, &team, &tenant).await?;
+    }
+
+    Ok(())
 }
 
 pub async fn decline(user: &User, application_id: i64) -> laravel::Result<()> {
     let decided_by = model_id(user)?;
     db::transaction(async |_| {
         let mut application = locked_application(application_id).await?;
-        if application.status != ApplicationStatus::Submitted {
+        if !matches!(
+            application.status,
+            ApplicationStatus::Submitted | ApplicationStatus::Shelved
+        ) {
             return Err(field_error("application", "This application already has a decision."));
         }
         update!(application {
@@ -393,7 +441,7 @@ pub async fn finish_application(
     let stored_type = application.tenant_type_at_approval.unwrap_or(tenant.tenant_type);
     let outcome = if stored_type == TenantType::Founding {
         let existing = Team::query()
-            .filter(Team::founded_by_user_id.eq(model_id(user)?) & Team::source_tenant_id.eq(tenant.id))
+            .filter(Team::chairman_id.eq(model_id(user)?) & Team::source_tenant_id.eq(tenant.id))
             .first()
             .await?;
         let founded = tenancy::finish_founding_join(user, &tenant, stored_type, name, slug, memory).await?;
@@ -407,7 +455,7 @@ pub async fn finish_application(
         }
     } else {
         let role = tenancy::live_role(user, team.id).await?;
-        let already = matches!(role, Some(TeamRoleName::Owner | TeamRoleName::Member));
+        let already = matches!(role, Some(TeamRoleName::Director | TeamRoleName::Member));
         let finished = tenancy::finish_member_join(user, &tenant, stored_type, memory).await?;
         if !finished {
             return Ok(JoinOutcome::PeriodEnded);
@@ -446,7 +494,7 @@ pub async fn finish_invitation(user: &User, offer_id: i64, memory: &impl TeamMem
     }
 
     let role = tenancy::live_role(user, team.id).await?;
-    let already = matches!(role, Some(TeamRoleName::Owner | TeamRoleName::Member));
+    let already = matches!(role, Some(TeamRoleName::Director | TeamRoleName::Member));
     if let Err(error) = tenancy::accept_invitation(user, invitation.id, memory).await {
         if team.is_closed() {
             return Ok(JoinOutcome::PeriodEnded);
@@ -602,6 +650,146 @@ async fn queue_approval(
             team_name: team.name.clone(),
             tenant_name: tenant.name.clone(),
             join_url: join_url(offer)?,
+        })
+        .await
+}
+
+pub async fn shelve(user: &User, application_id: i64) -> laravel::Result<()> {
+    let decided_by = model_id(user)?;
+    db::transaction(async |_| {
+        let mut application = locked_application(application_id).await?;
+        if application.status != ApplicationStatus::Submitted {
+            return Ok(());
+        }
+        update!(application {
+            status: ApplicationStatus::Shelved,
+            decided_by_user_id: Some(decided_by),
+            decided_at: laravel::now(),
+        })
+        .await?;
+        Ok(())
+    })
+    .await
+}
+
+pub async fn store_launch(user: &User, farm: &Team, draft: LaunchDraft) -> laravel::Result<()> {
+    let Some(tenant_id) = farm.launch_tenant_id else {
+        laravel::abort!(404);
+    };
+    let user_id = model_id(user)?;
+    let team_name = draft.team_name.trim().to_owned();
+    let team_slug = draft.team_slug.trim().to_ascii_lowercase();
+    if team_name.is_empty() {
+        return Err(field_error("team_name", "Enter a display name."));
+    }
+    if team_slug.is_empty() {
+        return Err(field_error("team_slug", "Enter a short name."));
+    }
+    if Team::query().filter(Team::slug.eq(&team_slug)).exists().await? {
+        return Err(field_error("team_slug", "That short name is already in use."));
+    }
+    if launch_blocked(user_id, tenant_id).await? {
+        return Err(field_error("team_slug", "This launch is still open."));
+    }
+    let waiting = Application::query()
+        .filter(
+            Application::user_id.eq(user_id)
+                & Application::tenant_id.eq(tenant_id)
+                & Application::form.eq(ApplicationForm::Launch)
+                & Application::status.is_in([ApplicationStatus::Submitted, ApplicationStatus::Shelved]),
+        )
+        .exists()
+        .await?;
+    if waiting {
+        return Err(field_error("team_name", "This launch is already in review."));
+    }
+
+    let email = user.email.clone();
+    let name = user.name.clone();
+    let pitch = draft.pitch;
+    let farm_id = farm.id;
+    let farm_name = farm.name.clone();
+    db::transaction(async |_| {
+        if Team::query().filter(Team::slug.eq(&team_slug)).exists().await? {
+            return Err(field_error("team_slug", "That short name is already in use."));
+        }
+        if launch_blocked(user_id, tenant_id).await? {
+            return Err(field_error("team_slug", "This launch is still open."));
+        }
+        create!(Application {
+            team_id: farm_id,
+            tenant_id: tenant_id,
+            user_id: Some(user_id),
+            email: email.clone(),
+            applicant_name: name,
+            team_name: Some(team_name),
+            team_slug: Some(team_slug),
+            brief: Some(pitch),
+            form: ApplicationForm::Launch,
+            status: ApplicationStatus::Submitted,
+            submitted_at: Some(laravel::now()),
+        })
+        .await?;
+        Ok(())
+    })
+    .await?;
+    queue_receipt(&email, &farm_name).await?;
+
+    Ok(())
+}
+
+async fn approve_launch(
+    decided_by: i64,
+    application: &mut Application,
+    team_slug: Option<String>,
+) -> laravel::Result<()> {
+    let Some(user_id) = application.user_id else {
+        laravel::abort!(404);
+    };
+    let applicant = User::query()
+        .filter(User::id.eq(u64::try_from(user_id).unwrap_or(0)))
+        .first()
+        .await?
+        .ok_or_else(|| laravel::abort(404))?;
+    if launch_blocked(user_id, application.tenant_id).await? {
+        return Err(field_error("team_slug", "This launch is still open."));
+    }
+    let replacement = team_slug
+        .map(|value| value.trim().to_ascii_lowercase())
+        .filter(|value| !value.is_empty());
+    let slug = replacement
+        .clone()
+        .or_else(|| application.team_slug.clone())
+        .unwrap_or_default();
+    let name = application.team_name.clone().unwrap_or_default();
+    if Team::query().filter(Team::slug.eq(&slug)).exists().await? {
+        return Err(field_error("team_slug", "That short name is already in use."));
+    }
+    tenancy::open_launched_team(&applicant, name, slug.clone(), application.tenant_id).await?;
+    let now = laravel::now();
+    update!(application {
+        team_slug: Some(slug),
+        status: ApplicationStatus::Joined,
+        decided_by_user_id: Some(decided_by),
+        decided_at: now.clone(),
+        joined_at: now,
+    })
+    .await?;
+
+    Ok(())
+}
+
+async fn launch_blocked(user_id: i64, tenant_id: i64) -> laravel::Result<bool> {
+    Team::query()
+        .filter(Team::chairman_id.eq(user_id) & Team::source_tenant_id.eq(tenant_id) & Team::deleted_at.is_null())
+        .exists()
+        .await
+}
+
+async fn queue_receipt(email: &str, name: &str) -> laravel::Result<()> {
+    mail::to(email)
+        .queue(ApplicationReceived {
+            sentence: format!("We received your application to {name}. It is in review."),
         })
         .await
 }

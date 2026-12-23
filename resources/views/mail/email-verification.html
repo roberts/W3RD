@@ -1,0 +1,5 @@
+{% extends "laravel::mail.message" %}
+
+{% block content %}
+    <p><a href="{{ verify_url }}">Confirm this email</a>. The link works once and expires in 24 hours.</p>
+{% endblock %}

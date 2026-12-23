@@ -1,0 +1,20 @@
+{% extends "layouts.app" %}
+
+{% block title %}{{ project.name }}{% endblock %}
+
+{% block content %}
+    <main class="mx-auto w-full max-w-xl px-6 py-12">
+        <h1 class="text-3xl font-medium tracking-tight">{{ project.name }}</h1>
+        <p class="mt-3 font-mono text-2xs text-mist">{{ project.slug }} · {{ project.status }}</p>
+        {% if tenant %}
+            <p class="mt-4 text-mist">Tenant repository: {{ tenant.github_repo }}</p>
+        {% endif %}
+        {% if project.github_repo %}
+            <p class="text-mist">Project repository: {{ project.github_repo }}</p>
+        {% endif %}
+        <p class="mt-4">{{ project.description }}</p>
+        {% if role_name == "director" %}
+            <a href="/admin/projects/{{ project.id }}/edit" class="mt-8 inline-flex font-mono text-2xs text-phosphor">Edit project</a>
+        {% endif %}
+    </main>
+{% endblock %}

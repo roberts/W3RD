@@ -8,7 +8,7 @@
             <p class="text-mist">{{ sentence }}</p>
         {% endif %}
         {% if ready %}
-            <form method="post" action="/join-offer-completions" class="mt-8 flex flex-col gap-4">
+            <form method="post" action="/admin/join-offer-completions" class="mt-8 flex flex-col gap-4">
                 {{ csrf_field() }}
                 {% if founding %}
                     <label class="flex flex-col gap-1 text-sm">

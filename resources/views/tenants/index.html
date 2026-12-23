@@ -10,7 +10,7 @@
             <ul class="mt-8 border-y border-phosphor/20">
                 {% for tenant in tenants %}
                     <li class="flex items-baseline justify-between gap-4 border-b border-phosphor/15 py-4 last:border-b-0">
-                        <a href="/tenants/{{ tenant.id }}" class="text-ink">{{ tenant.name }}</a>
+                        <a href="/admin/tenants/{{ tenant.id }}" class="text-ink">{{ tenant.name }}</a>
                         <span class="font-mono text-2xs text-mist">{{ tenant.domain or "no domain" }}</span>
                     </li>
                 {% endfor %}

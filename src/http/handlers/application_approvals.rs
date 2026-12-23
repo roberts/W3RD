@@ -1,13 +1,29 @@
 use laravel::prelude::*;
 
+use laravel::validation::ValidRequest;
+
 use crate::actions::applications;
 use crate::http::handlers::applications as pages;
 use crate::models::{Application, ApplicationPolicy, ApplicationStatus, User};
 
-pub async fn store(user: Authenticated<User>, application: Application, request: Request) -> laravel::Result<Response> {
+#[laravel::input]
+#[validate(authenticated)]
+pub struct Decision {
+    team_slug: Option<String>,
+}
+
+pub async fn store(
+    user: Authenticated<User>,
+    application: Application,
+    input: ValidRequest<Decision>,
+) -> laravel::Result<Response> {
+    let (input, request) = input.into_parts();
     user.authorize(ApplicationPolicy::decide, &application).await?;
-    if application.status == ApplicationStatus::Submitted {
-        applications::approve(&user, application.id).await?;
+    if matches!(
+        application.status,
+        ApplicationStatus::Submitted | ApplicationStatus::Shelved
+    ) {
+        applications::approve(&user, application.id, input.team_slug).await?;
     }
 
     decided(&user, application.id, &request).await

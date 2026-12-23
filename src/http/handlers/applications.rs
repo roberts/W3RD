@@ -14,23 +14,33 @@ pub async fn index(user: Authenticated<User>) -> laravel::Result<View> {
         .get()
         .await?;
     let applications = with_deciders(&rows).await?;
-    let can_decide =
-        crate::actions::tenancy::live_role(&user, working_team_id()).await? == Some(crate::models::TeamRoleName::Owner);
+    let can_decide = crate::actions::tenancy::live_role(&user, working_team_id()).await?
+        == Some(crate::models::TeamRoleName::Director);
 
     Ok(view("applications.index", data! { applications, can_decide }))
 }
 
-pub async fn show(user: Authenticated<User>, application: Application) -> laravel::Result<View> {
+pub async fn show(user: Authenticated<User>, application: Application, session: Session) -> laravel::Result<Response> {
+    if crate::actions::tenancy::follow_item(
+        &user,
+        &session,
+        &format!("application:{}", application.id),
+        application.team_id,
+    )
+    .await?
+    {
+        return Ok(redirect!(show, &application).into_response());
+    }
     user.authorize(ApplicationPolicy::view, &application).await?;
     let application = Application::query()
         .with(Application::tenant)
         .find(application.id)
         .await?
         .ok_or_else(|| laravel::abort(404))?;
-    let can_decide = crate::actions::tenancy::is_working_owner_of(&user, application.team_id).await?;
+    let can_decide = crate::actions::tenancy::is_working_director_of(&user, application.team_id).await?;
     let application = with_decider(&application).await?;
 
-    Ok(view("applications.show", data! { application, can_decide }))
+    Ok(view("applications.show", data! { application, can_decide }).into_response())
 }
 
 /// The decider is a user, whose key is `u64`, while the column is `i64`. The page carries the name beside the row.

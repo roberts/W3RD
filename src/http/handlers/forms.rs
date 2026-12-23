@@ -7,7 +7,8 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::actions::applications::{self, ListedSpecialty, ProofCheck, PublicWrite, QuestionChoice, StepDraft};
-use crate::models::Tenant;
+use crate::config::tenancy::Tenancy;
+use crate::models::{Team, Tenant};
 
 #[laravel::input]
 #[validate(anyone)]
@@ -51,9 +52,20 @@ async fn render(
 ) -> laravel::Result<Response> {
     let domain = domain.to_ascii_lowercase();
     let posted = input.as_ref().map(posted_values).unwrap_or_default();
+    let crm = laravel::config().section::<Tenancy>().crm_host.to_ascii_lowercase();
+    if request.host().to_ascii_lowercase() != crm {
+        return Ok(notice(applications::UNAVAILABLE));
+    }
     let Some(tenant) = applications::tenant_for_domain(&domain).await? else {
         return Ok(notice(applications::UNAVAILABLE));
     };
+    if Team::query()
+        .filter(Team::launch_tenant_id.eq(tenant.id))
+        .exists()
+        .await?
+    {
+        return Ok(notice(applications::UNAVAILABLE));
+    }
 
     // Pace runs once the domain matches, before a closed tenant can reveal itself.
     if input.is_some() && pace_blocked(&tenant, request.ip()).await? {

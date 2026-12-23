@@ -30,20 +30,31 @@
         {% if application.decided_by %}
             <p class="mt-6 font-mono text-2xs text-mist">{{ application.decided_by.name }}</p>
         {% endif %}
-        {% if can_decide and application.status == "submitted" %}
-            <div class="mt-8 flex gap-4">
-                <form method="post" action="/application-approvals/{{ application.id }}">
+        {% if can_decide and (application.status == "submitted" or application.status == "shelved") %}
+            <div class="mt-8 flex flex-col gap-4">
+                <form method="post" action="/admin/application-approvals/{{ application.id }}" class="flex flex-col gap-3">
                     {{ csrf_field() }}
-                    <button type="submit" class="border border-phosphor/40 px-4 py-2 font-mono text-sm text-phosphor">Approve</button>
+                    {% if application.form == "launch" %}
+                        <label class="flex flex-col gap-1 text-sm">Short name
+                            <input name="team_slug" value="{{ application.team_slug }}" class="border border-phosphor/30 bg-void px-3 py-2">
+                        </label>
+                    {% endif %}
+                    <button type="submit" class="w-fit border border-phosphor/40 px-4 py-2 font-mono text-sm text-phosphor">Approve</button>
                 </form>
-                <form method="post" action="/application-declines/{{ application.id }}">
+                <form method="post" action="/admin/application-declines/{{ application.id }}">
                     {{ csrf_field() }}
                     <button type="submit" class="border border-phosphor/40 px-4 py-2 font-mono text-sm text-mist">Decline</button>
                 </form>
+                {% if application.status == "submitted" %}
+                    <form method="post" action="/admin/application-shelves/{{ application.id }}">
+                        {{ csrf_field() }}
+                        <button type="submit" class="font-mono text-sm text-mist">Shelve</button>
+                    </form>
+                {% endif %}
             </div>
         {% endif %}
         {% if can_decide and application.status == "approved" %}
-            <form method="post" action="/application-join-offers/{{ application.id }}" class="mt-8">
+            <form method="post" action="/admin/application-join-offers/{{ application.id }}" class="mt-8">
                 {{ csrf_field() }}
                 <button type="submit" class="border border-phosphor/40 px-4 py-2 font-mono text-sm text-phosphor">Send the join message again</button>
             </form>

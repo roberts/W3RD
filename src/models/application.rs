@@ -17,6 +17,8 @@ pub enum ApplicationStatus {
     Approved,
     Declined,
     Joined,
+    Shelved,
+    Accepted,
 }
 
 impl ApplicationStatus {
@@ -27,6 +29,8 @@ impl ApplicationStatus {
             Self::Approved => "approved",
             Self::Declined => "declined",
             Self::Joined => "joined",
+            Self::Shelved => "shelved",
+            Self::Accepted => "accepted",
         }
     }
 }
@@ -35,12 +39,14 @@ impl ApplicationStatus {
 #[serde(rename_all = "snake_case")]
 pub enum ApplicationForm {
     Niche,
+    Launch,
 }
 
 impl ApplicationForm {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Niche => "niche",
+            Self::Launch => "launch",
         }
     }
 }
@@ -50,10 +56,13 @@ pub struct Application {
     pub id: i64,
     pub team_id: i64,
     pub tenant_id: i64,
+    pub user_id: Option<i64>,
     pub email: String,
     pub applicant_name: String,
-    pub specialty: String,
-    pub objective: String,
+    pub team_name: Option<String>,
+    pub team_slug: Option<String>,
+    pub specialty: Option<String>,
+    pub objective: Option<String>,
     pub x_username: Option<String>,
     pub github_username: Option<String>,
     pub campaign: Option<Value>,
@@ -65,6 +74,7 @@ pub struct Application {
     pub decided_by_user_id: Option<i64>,
     pub decided_at: Option<Timestamp>,
     pub joined_at: Option<Timestamp>,
+    pub submitted_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
     #[belongs_to]
@@ -120,9 +130,9 @@ impl ApplicationPolicy {
         if current_team_id() == Some(application.team_id) {
             let role = crate::actions::tenancy::live_role(user, application.team_id).await?;
             return Ok(match role {
-                Some(crate::models::TeamRoleName::Owner) => Access::allow(),
+                Some(crate::models::TeamRoleName::Director) => Access::allow(),
                 Some(crate::models::TeamRoleName::Member | crate::models::TeamRoleName::Intern) => {
-                    Access::deny("Only the owner can decide an application.")
+                    Access::deny("Only a director can decide an application.")
                 }
                 None => Access::deny_as_not_found(),
             });
@@ -142,8 +152,8 @@ impl ApplicationFactory {
             tenant_id: 0,
             email: fake.unique().email(),
             applicant_name: fake.name(),
-            specialty: "design".to_owned(),
-            objective: "site".to_owned(),
+            specialty: Some("design".to_owned()),
+            objective: Some("site".to_owned()),
             form: ApplicationForm::Niche,
             status: ApplicationStatus::Started,
         })
@@ -167,5 +177,22 @@ impl ApplicationFactory {
 
     pub fn joined(self) -> Self {
         self.state(|application, _| application.status(ApplicationStatus::Joined))
+    }
+
+    pub fn shelved(self) -> Self {
+        self.state(|application, _| application.status(ApplicationStatus::Shelved))
+    }
+
+    pub fn accepted(self) -> Self {
+        self.state(|application, _| application.status(ApplicationStatus::Accepted))
+    }
+
+    pub fn launch(self) -> Self {
+        self.state(|application, _| {
+            application
+                .form(ApplicationForm::Launch)
+                .specialty(None::<String>)
+                .objective(None::<String>)
+        })
     }
 }

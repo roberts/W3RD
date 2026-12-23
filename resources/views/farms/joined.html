@@ -1,0 +1,11 @@
+{% extends "layouts.app" %}
+
+{% block title %}{{ team.name }}{% endblock %}
+
+{% block content %}
+    <main class="mx-auto w-full max-w-xl px-6 py-16">
+        <h1 class="text-3xl font-medium tracking-tight">{{ team.name }}</h1>
+        <p class="mt-4 text-mist">{{ message }}</p>
+        {% if detail %}<p class="mt-4">{{ detail }}</p>{% endif %}
+    </main>
+{% endblock %}

@@ -6,7 +6,7 @@
     <main class="mx-auto w-full max-w-xl px-6 py-12">
         <h1 class="text-3xl font-medium tracking-tight">Approve a tenant</h1>
         <p class="mt-3 text-mist">An owner of the admin team adds the display name and short name. Approving does not add you to that team.</p>
-        <form method="post" action="/tenant-approvals" class="mt-8 flex flex-col gap-5">
+        <form method="post" action="/admin/tenant-approvals" class="mt-8 flex flex-col gap-5">
             {{ csrf_field() }}
             <label class="flex flex-col gap-1 text-sm">
                 Team
@@ -31,6 +31,7 @@
                 <select name="tenant_type" class="border border-phosphor/30 bg-void px-3 py-2">
                     <option value="member">member</option>
                     <option value="founding">founding</option>
+                    <option value="project">project</option>
                 </select>
             </label>
             <label class="flex flex-col gap-1 text-sm">

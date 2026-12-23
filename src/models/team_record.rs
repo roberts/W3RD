@@ -1,9 +1,9 @@
 use laravel::auth::{Access, policy};
 use laravel::db::Builder;
-use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
-use crate::models::User;
+use crate::models::{Project, User};
 use crate::support::tenancy::{current_team_id, scope_is_off};
 
 #[model]
@@ -11,10 +11,13 @@ pub struct TeamRecord {
     pub id: i64,
     pub team_id: i64,
     pub tenant_id: Option<i64>,
+    pub project_id: Option<i64>,
     pub title: String,
     pub body: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    #[belongs_to]
+    pub project: BelongsTo<Option<Project>>,
 }
 
 impl TeamRecord {

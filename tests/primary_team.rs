@@ -25,12 +25,12 @@ async fn setup_marks_one_primary_team_owned_by_the_operator(_app: Application) -
 
     let primary = Team::query().filter(Team::is_primary.eq(true)).get().await?;
     assert_eq!(primary.len(), 1);
-    assert_eq!(primary[0].name, "W3RD Admin");
-    assert_eq!(primary[0].slug, "w3rd-admin");
+    assert_eq!(primary[0].name, "W3RD frens");
+    assert_eq!(primary[0].slug, "w3rd-frens");
     assert!(!ordinary.is_primary);
     assert_eq!(
         tenancy::live_role(&operator, primary[0].id).await?,
-        Some(TeamRoleName::Owner)
+        Some(TeamRoleName::Director)
     );
     assert!(tenancy::live_role(&operator, ordinary.id).await?.is_none());
 
@@ -127,7 +127,7 @@ async fn someone_else_does_not_see_the_admin_records(app: Application) -> larave
         .await
         .assert_not_found()
         .assert_dont_see("Team records")
-        .assert_dont_see("W3RD Admin");
+        .assert_dont_see("W3RD frens");
 
     Ok(())
 }

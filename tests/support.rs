@@ -22,3 +22,9 @@ pub fn work_in(team_id: i64) {
 pub fn session(team_id: i64) -> serde_json::Value {
     json!({ "current_team_id": team_id })
 }
+
+pub fn from_matches(email: &laravel::mail::Email) -> bool {
+    let config = laravel::config();
+    let from = &config.section::<laravel::config::mail::Mail>().from;
+    email.from().email() == from.email() && email.from().name() == from.name()
+}

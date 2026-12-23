@@ -14,6 +14,8 @@ pub struct Tenant {
     pub name: String,
     pub slug: String,
     pub tenant_type: TenantType,
+    #[default]
+    pub priority: i32,
     pub domain: Option<String>,
     pub github_repo: Option<String>,
     pub step_one_choices: Option<Value>,
@@ -57,7 +59,7 @@ impl TenantPolicy {
 
     pub async fn update(user: &User, tenant: &Tenant) -> laravel::Result<Access> {
         Ok(
-            if tenant.is_open() && crate::actions::tenancy::is_working_owner_of(user, tenant.team_id).await? {
+            if tenant.is_open() && crate::actions::tenancy::is_working_director_of(user, tenant.team_id).await? {
                 Access::allow()
             } else {
                 Access::deny_as_not_found()
@@ -83,10 +85,15 @@ impl TenantFactory {
             name,
             slug,
             tenant_type: TenantType::Member,
+            priority: 10,
         })
     }
 
     pub fn founding(self) -> Self {
         self.state(|tenant, _| tenant.tenant_type(TenantType::Founding))
+    }
+
+    pub fn project(self) -> Self {
+        self.state(|tenant, _| tenant.tenant_type(TenantType::Project))
     }
 }

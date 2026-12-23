@@ -1,0 +1,11 @@
+{% extends "layouts.app" %}
+
+{% block title %}{{ farm.name }}{% endblock %}
+
+{% block content %}
+    <main class="mx-auto w-full max-w-xl px-6 py-16">
+        <h1 class="text-3xl font-medium tracking-tight">{{ farm.name }}</h1>
+        {% if farm.login_blurb %}<p class="mt-4 text-mist">{{ farm.login_blurb }}</p>{% endif %}
+        <a href="/login" class="mt-8 inline-flex border border-phosphor/40 px-4 py-2 font-mono text-sm text-phosphor">Sign in</a>
+    </main>
+{% endblock %}

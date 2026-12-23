@@ -5,8 +5,8 @@
 {% block content %}
     <main class="mx-auto w-full max-w-xl px-6 py-12">
         <h1 class="text-3xl font-medium tracking-tight">Edit tenant</h1>
-        <p class="mt-3 text-mist">The owner sets the type, the one bare domain, the GitHub repository, and the form choices. This form does not add a tenant.</p>
-        <form method="post" action="/tenants/{{ tenant.id }}" class="mt-8 flex flex-col gap-5">
+        <p class="mt-3 text-mist">A director sets the type, the one bare domain, the GitHub repository, and the form choices. This form does not add a tenant.</p>
+        <form method="post" action="/admin/tenants/{{ tenant.id }}" class="mt-8 flex flex-col gap-5">
             {{ csrf_field() }}
             <input type="hidden" name="_method" value="PATCH">
             <label class="flex flex-col gap-1 text-sm">
@@ -24,6 +24,7 @@
                 <select name="tenant_type" class="border border-phosphor/30 bg-void px-3 py-2">
                     <option value="member" {% if tenant.tenant_type == "member" %}selected{% endif %}>member</option>
                     <option value="founding" {% if tenant.tenant_type == "founding" %}selected{% endif %}>founding</option>
+                    <option value="project" {% if tenant.tenant_type == "project" %}selected{% endif %}>project</option>
                 </select>
             </label>
             <label class="flex flex-col gap-1 text-sm">
@@ -31,6 +32,17 @@
                 <input name="domain" value="{{ old('domain', tenant.domain) }}" class="border border-phosphor/30 bg-void px-3 py-2">
                 {% if error("domain") %}<span class="font-mono text-2xs text-phosphor">{{ error("domain") }}</span>{% endif %}
             </label>
+            {% if show_priority %}
+                <label class="flex flex-col gap-1 text-sm">
+                    Priority
+                    {% if edit_priority %}
+                        <input name="priority" type="number" min="1" max="100" value="{{ old('priority', tenant.priority) }}" class="border border-phosphor/30 bg-void px-3 py-2">
+                    {% else %}
+                        <span class="font-mono text-sm text-phosphor">{{ tenant.priority }}</span>
+                    {% endif %}
+                    {% if error("priority") %}<span class="font-mono text-2xs text-phosphor">{{ error("priority") }}</span>{% endif %}
+                </label>
+            {% endif %}
             <label class="flex flex-col gap-1 text-sm">
                 GitHub repository
                 <input name="github_repo" value="{{ old('github_repo', tenant.github_repo) }}" placeholder="drewroberts/website" class="border border-phosphor/30 bg-void px-3 py-2">

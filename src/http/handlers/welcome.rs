@@ -1,6 +1,12 @@
 use laravel::prelude::*;
 use laravel::view::View;
 
-pub async fn show() -> View {
-    view("welcome", ())
+use crate::http::handlers::farm;
+
+pub async fn show() -> laravel::Result<View> {
+    if let Some(page) = farm::home().await? {
+        return Ok(page);
+    }
+
+    Ok(view("welcome", ()))
 }

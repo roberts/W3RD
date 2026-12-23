@@ -1,7 +1,8 @@
 use laravel::prelude::*;
+use laravel::validation::Sometimes;
 use laravel::view::View;
 
-use crate::actions::tenancy;
+use crate::actions::tenancy::{self, TeamSettings};
 use crate::models::{Team, TeamPolicy, Tenant, User};
 
 #[laravel::input]
@@ -24,6 +25,14 @@ pub struct TeamChanges {
     slug: String,
     #[validate(max_length(255))]
     address: Option<String>,
+    login_blurb: Option<String>,
+    join_landing: Option<String>,
+    enrollment: Option<String>,
+    admin_host: Option<String>,
+    launch_tenant_id: Option<String>,
+    primary_tenant_id: Option<String>,
+    chairman_id: Option<String>,
+    cmo_id: Sometimes<Option<String>>,
 }
 
 #[laravel::auth::page(home)]
@@ -82,22 +91,60 @@ pub async fn show(user: Authenticated<User>, team: Team) -> laravel::Result<View
     Ok(view("teams.show", data! { team, tenant_count }))
 }
 
-pub async fn edit(user: Authenticated<User>, team: Team) -> laravel::Result<View> {
+pub async fn edit(user: Authenticated<User>) -> laravel::Result<View> {
+    let team = current_settings_team().await?;
     user.authorize(TeamPolicy::update, &team).await?;
+    let tenants = Tenant::query()
+        .filter(Tenant::team_id.eq(team.id) & Tenant::deleted_at.is_null())
+        .order_by(Tenant::name.asc())
+        .get()
+        .await?;
+    let people = tenancy::roster(team.id).await?;
+    let chairman = tenancy::model_id(&user)? == team.chairman_id;
+    let child = !team.is_primary && team.source_tenant_id.is_some() && team.admin_host.is_none();
+    let farm = team.admin_host.is_some();
+    let on_crm = tenancy::on_crm();
 
-    Ok(view("teams.edit", data! { team }))
+    Ok(view(
+        "teams.edit",
+        data! { team, tenants, people, chairman, child, farm, on_crm },
+    ))
 }
 
-pub async fn update(
-    user: Authenticated<User>,
-    team: Team,
-    Valid(input): Valid<TeamChanges>,
-) -> laravel::Result<Redirect> {
+pub async fn update(user: Authenticated<User>, Valid(input): Valid<TeamChanges>) -> laravel::Result<Redirect> {
+    let team = current_settings_team().await?;
     user.authorize(TeamPolicy::update, &team).await?;
-    let team = tenancy::rename_team(&user, team, input.name, input.slug).await?;
-    let team = tenancy::update_address(&user, team, input.address.unwrap_or_default()).await?;
+    let team = tenancy::save_settings(
+        &user,
+        team,
+        TeamSettings {
+            name: input.name,
+            slug: input.slug,
+            address: input.address.unwrap_or_default(),
+            login_blurb: input.login_blurb,
+            join_landing: input.join_landing,
+            enrollment: input.enrollment,
+            admin_host: input.admin_host,
+            launch_tenant_id: input.launch_tenant_id,
+            primary_tenant_id: input.primary_tenant_id,
+            chairman_id: input.chairman_id,
+            cmo_id: match input.cmo_id {
+                Sometimes::Missing => None,
+                Sometimes::Present(value) => Some(value.unwrap_or_default()),
+            },
+        },
+    )
+    .await?;
 
     Ok(redirect!(show, &team).with("status", "Team updated."))
+}
+
+async fn current_settings_team() -> laravel::Result<Team> {
+    let Some(id) = crate::support::tenancy::current_team_id() else {
+        laravel::abort!(404);
+    };
+
+    Team::query().find(id).await?.ok_or_else(|| laravel::abort(404))
 }
 
 pub async fn destroy(user: Authenticated<User>, team: Team) -> laravel::Result<Redirect> {

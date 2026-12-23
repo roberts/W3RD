@@ -8,6 +8,7 @@
         {% include "partials.header" %}
         <main class="relative mx-auto flex w-full min-w-0 max-w-xl flex-1 flex-col justify-center px-6 py-16">
             <h1 class="text-3xl font-medium tracking-tight">Sign in</h1>
+            {% if login_blurb %}<p class="mt-4 max-w-prose text-mist">{{ login_blurb }}</p>{% endif %}
             <p class="mt-4 max-w-prose text-mist">W3RD signs you in with X. A stored password is not a way to sign in.</p>
             <a href="/auth/x/redirect" class="mt-8 inline-flex w-fit border border-phosphor/40 px-4 py-2 font-mono text-sm text-phosphor">Continue with X</a>
         </main>

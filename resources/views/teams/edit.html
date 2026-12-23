@@ -5,7 +5,7 @@
 {% block content %}
     <main class="mx-auto w-full max-w-xl px-6 py-12">
         <h1 class="text-3xl font-medium tracking-tight">Team settings</h1>
-        <form method="post" action="/teams/{{ team.slug }}" class="mt-8 flex flex-col gap-5">
+        <form method="post" action="/admin/team" class="mt-8 flex flex-col gap-5">
             {{ csrf_field() }}
             <input type="hidden" name="_method" value="PATCH">
             <label class="flex flex-col gap-1 text-sm">
@@ -24,6 +24,85 @@
                 {% if error("address") %}<span class="font-mono text-2xs text-phosphor">{{ error("address") }}</span>{% endif %}
             </label>
             <p class="text-sm text-mist">The address is an admin field. Opening it does not choose the working team.</p>
+            {% if farm or team.is_primary %}
+                <label class="flex flex-col gap-1 text-sm">
+                    Login blurb
+                    <textarea name="login_blurb" class="border border-phosphor/30 bg-void px-3 py-2">{{ old('login_blurb', team.login_blurb) }}</textarea>
+                    {% if error("login_blurb") %}<span class="font-mono text-2xs text-phosphor">{{ error("login_blurb") }}</span>{% endif %}
+                </label>
+            {% endif %}
+            {% if not farm %}
+                <label class="flex flex-col gap-1 text-sm">
+                    Join landing
+                    <textarea name="join_landing" class="border border-phosphor/30 bg-void px-3 py-2">{{ old('join_landing', team.join_landing) }}</textarea>
+                    {% if error("join_landing") %}<span class="font-mono text-2xs text-phosphor">{{ error("join_landing") }}</span>{% endif %}
+                </label>
+            {% endif %}
+            {% if farm %}
+                <label class="flex flex-col gap-1 text-sm">
+                    Enrollment
+                    <select name="enrollment" class="border border-phosphor/30 bg-void px-3 py-2">
+                        <option value="invite_only" {% if team.enrollment == "invite_only" %}selected{% endif %}>invite only</option>
+                        <option value="open" {% if team.enrollment == "open" %}selected{% endif %}>open</option>
+                    </select>
+                    {% if error("enrollment") %}<span class="font-mono text-2xs text-phosphor">{{ error("enrollment") }}</span>{% endif %}
+                </label>
+            {% endif %}
+            {% if on_crm and not child %}
+                <label class="flex flex-col gap-1 text-sm">
+                    Admin host
+                    <input name="admin_host" value="{{ old('admin_host', team.admin_host) }}" class="border border-phosphor/30 bg-void px-3 py-2">
+                    {% if error("admin_host") %}<span class="font-mono text-2xs text-phosphor">{{ error("admin_host") }}</span>{% endif %}
+                </label>
+                <label class="flex flex-col gap-1 text-sm">
+                    Launch tenant
+                    <select name="launch_tenant_id" class="border border-phosphor/30 bg-void px-3 py-2">
+                        <option value="">None</option>
+                        {% for tenant in tenants %}
+                            <option value="{{ tenant.id }}" {% if team.launch_tenant_id == tenant.id %}selected{% endif %}>{{ tenant.name }}</option>
+                        {% endfor %}
+                    </select>
+                    {% if error("launch_tenant_id") %}<span class="font-mono text-2xs text-phosphor">{{ error("launch_tenant_id") }}</span>{% endif %}
+                </label>
+            {% endif %}
+            <label class="flex flex-col gap-1 text-sm">
+                Primary tenant
+                <select name="primary_tenant_id" class="border border-phosphor/30 bg-void px-3 py-2">
+                    <option value="">None</option>
+                    {% for tenant in tenants %}
+                        {% if tenant.domain %}
+                            <option value="{{ tenant.id }}" {% if team.primary_tenant_id == tenant.id %}selected{% endif %}>{{ tenant.name }}</option>
+                        {% endif %}
+                    {% endfor %}
+                </select>
+                {% if error("primary_tenant_id") %}<span class="font-mono text-2xs text-phosphor">{{ error("primary_tenant_id") }}</span>{% endif %}
+            </label>
+            {% if chairman %}
+                <label class="flex flex-col gap-1 text-sm">
+                    Chairman
+                    <select name="chairman_id" class="border border-phosphor/30 bg-void px-3 py-2">
+                        {% for person in people %}
+                            {% if person.role_name == "director" %}
+                                <option value="{{ person.user_id }}" {% if team.chairman_id == person.user_id %}selected{% endif %}>{{ person.name }}</option>
+                            {% endif %}
+                        {% endfor %}
+                    </select>
+                    {% if error("chairman_id") %}<span class="font-mono text-2xs text-phosphor">{{ error("chairman_id") }}</span>{% endif %}
+                </label>
+            {% endif %}
+            <label class="flex flex-col gap-1 text-sm">
+                CMO
+                <select name="cmo_id" class="border border-phosphor/30 bg-void px-3 py-2">
+                    <option value="">Chairman holds this seat</option>
+                    {% for person in people %}
+                        {% if person.role_name == "director" or person.role_name == "member" %}
+                            <option value="{{ person.user_id }}" {% if team.cmo_id == person.user_id %}selected{% endif %}>{{ person.name }}</option>
+                        {% endif %}
+                    {% endfor %}
+                </select>
+                {% if error("cmo_id") %}<span class="font-mono text-2xs text-phosphor">{{ error("cmo_id") }}</span>{% endif %}
+            </label>
+            <p class="font-mono text-2xs text-mist">Bored of Directors</p>
             <button type="submit" class="w-fit border border-phosphor/40 px-4 py-2 font-mono text-sm text-phosphor">Save team</button>
         </form>
         {% if not team.is_primary %}

@@ -26,7 +26,7 @@ pub struct Approval {
 }
 
 pub async fn create(user: Authenticated<User>) -> laravel::Result<View> {
-    if !tenancy::is_admin_owner(&user).await? {
+    if !tenancy::is_admin_director(&user).await? {
         laravel::abort!(403);
     }
 
@@ -40,7 +40,7 @@ pub async fn create(user: Authenticated<User>) -> laravel::Result<View> {
 }
 
 pub async fn store(user: Authenticated<User>, Valid(input): Valid<Approval>) -> laravel::Result<Redirect> {
-    if !tenancy::is_admin_owner(&user).await? {
+    if !tenancy::is_admin_director(&user).await? {
         laravel::abort!(403);
     }
 
@@ -55,6 +55,7 @@ pub async fn store(user: Authenticated<User>, Valid(input): Valid<Approval>) -> 
             github_repo: None,
             step_one_choices: parse_choices("step_one_choices", input.step_one_choices)?,
             step_two_choices: parse_choices("step_two_choices", input.step_two_choices)?,
+            priority: None,
         },
     )
     .await?;

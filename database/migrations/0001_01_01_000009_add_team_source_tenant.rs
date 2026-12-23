@@ -8,7 +8,14 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 .nullable()
                 .references("tenants")
                 .restrict_on_delete();
-            table.unique(["founded_by_user_id", "source_tenant_id"]);
         })
-        .await
+        .await?;
+
+    tx.query(
+        "CREATE UNIQUE INDEX teams_chairman_source_tenant_unique ON teams (chairman_id, source_tenant_id) WHERE deleted_at IS NULL",
+    )
+    .statement()
+    .await?;
+
+    Ok(())
 }

@@ -2,6 +2,7 @@
 mod support;
 
 use app::actions::tenancy;
+use app::mail::application_received::ApplicationReceived;
 use app::models::{Application, ApplicationStatus, Team, Tenant, User};
 use app::support::tenancy::TenantType;
 use laravel::mail;
@@ -10,7 +11,7 @@ use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
 use serde_json::json;
 
-use support::{team_for, user, work_in};
+use support::{from_matches, team_for, user, work_in};
 
 const DOMAIN: &str = "drewroberts.com";
 const ORIGIN: &str = "https://drewroberts.com";
@@ -152,8 +153,8 @@ async fn a_listed_specialty_starts_and_then_submits_one_niche_application(
     revised.assert_ok().assert_see("Ada Lovelace");
     let row = Application::query().find(row.id).await?.unwrap();
     assert_eq!(row.applicant_name, "Ada Lovelace");
-    assert_eq!(row.objective, "brand");
-    assert_eq!(row.specialty, "design");
+    assert_eq!(row.objective.as_deref(), Some("brand"));
+    assert_eq!(row.specialty.as_deref(), Some("design"));
     assert_eq!(Application::query().count().await?, 1);
 
     let submitted = post_form(
@@ -189,7 +190,14 @@ async fn a_listed_specialty_starts_and_then_submits_one_niche_application(
     assert_eq!(answers[0]["label"], "Timeline");
     assert_eq!(answers[0]["value"], "soon");
     assert_eq!(answers[2]["key"], "budget");
-    mail.assert_nothing_sent();
+    mail.assert_queued_where::<ApplicationReceived>(|email| {
+        email.has_to("ada@x.test")
+            && from_matches(email)
+            && email
+                .html()
+                .unwrap_or("")
+                .contains("We received your application to Quiet Brand. It is in review.")
+    });
 
     Ok(())
 }
@@ -285,8 +293,8 @@ async fn a_submitted_or_waiting_email_stores_nothing_until_it_is_closed(
         tenant_id: tenant.id,
         email: "bea@x.test".to_owned(),
         applicant_name: "Bea".to_owned(),
-        specialty: "design".to_owned(),
-        objective: "site".to_owned(),
+        specialty: Some("design".to_owned()),
+        objective: Some("site".to_owned()),
         form: app::models::ApplicationForm::Niche,
         status: ApplicationStatus::Declined,
     })
@@ -427,8 +435,8 @@ async fn public_refusals_stay_generic_and_store_nothing(app: laravel::Applicatio
         tenant_id: tenant.id,
         email: "ada@x.test".to_owned(),
         applicant_name: "Ada".to_owned(),
-        specialty: "design".to_owned(),
-        objective: "site".to_owned(),
+        specialty: Some("design".to_owned()),
+        objective: Some("site".to_owned()),
         form: app::models::ApplicationForm::Niche,
         status: ApplicationStatus::Submitted,
     })
@@ -756,6 +764,80 @@ async fn a_signed_in_crm_user_is_not_attached_to_the_public_form(app: laravel::A
     let row = Application::query().first().await?.unwrap();
     assert_eq!(row.email, "visitor@x.test");
     assert_ne!(row.email, owner.email);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_shelved_niche_form_stores_nothing(app: laravel::Application) -> laravel::Result<()> {
+    let owner = user().await?;
+    let team = team_for(&owner, "North Wind", "north-wind").await?;
+    let tenant = accepting_tenant(&team, DOMAIN, "quiet-brand").await?;
+    create!(Application {
+        team_id: team.id,
+        tenant_id: tenant.id,
+        email: "ada@x.test".to_owned(),
+        applicant_name: "Ada".to_owned(),
+        specialty: Some("design".to_owned()),
+        objective: Some("site".to_owned()),
+        form: app::models::ApplicationForm::Niche,
+        status: ApplicationStatus::Shelved,
+    })
+    .await?;
+    let (proof, token) = proof_and_token(&app).await?;
+
+    post_form(
+        &app,
+        &format!("/forms/{DOMAIN}/design"),
+        step_one(&proof, &token, "Changed", "ada@x.test", "brand"),
+    )
+    .await
+    .assert_ok()
+    .assert_see("This application has already been submitted and is in the approval process.")
+    .assert_dont_see("name=\"applicant_name\"");
+    assert_eq!(Application::query().count().await?, 1);
+    assert_eq!(
+        Application::query().first().await?.unwrap().status,
+        ApplicationStatus::Shelved
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_accepted_email_can_start_another_niche_application(app: laravel::Application) -> laravel::Result<()> {
+    let owner = user().await?;
+    let team = team_for(&owner, "North Wind", "north-wind").await?;
+    let tenant = accepting_tenant(&team, DOMAIN, "quiet-brand").await?;
+    create!(Application {
+        team_id: team.id,
+        tenant_id: tenant.id,
+        email: "cara@x.test".to_owned(),
+        applicant_name: "Cara".to_owned(),
+        specialty: Some("design".to_owned()),
+        objective: Some("site".to_owned()),
+        form: app::models::ApplicationForm::Niche,
+        status: ApplicationStatus::Accepted,
+    })
+    .await?;
+    let (proof, token) = proof_and_token(&app).await?;
+
+    post_form(
+        &app,
+        &format!("/forms/{DOMAIN}/design"),
+        step_one(&proof, &token, "Cara Again", "cara@x.test", "site"),
+    )
+    .await
+    .assert_ok()
+    .assert_see("Cara Again")
+    .assert_dont_see("already been submitted");
+    assert_eq!(
+        Application::query()
+            .filter(Application::email.eq("cara@x.test") & Application::status.eq(ApplicationStatus::Started))
+            .count()
+            .await?,
+        1
+    );
 
     Ok(())
 }

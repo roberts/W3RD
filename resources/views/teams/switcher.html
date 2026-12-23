@@ -3,7 +3,7 @@
         <a href="/" class="text-sm font-medium tracking-tight text-ink">W3RD<span class="font-mono text-phosphor">.io</span></a>
         <p class="font-mono text-2xs text-phosphor">{{ role_name }} · {{ team_name }}</p>
     </div>
-    <form method="post" action="/current-team" hx-boost="true" class="flex flex-wrap items-end gap-3">
+    <form method="post" action="/admin/current-team" hx-boost="true" class="flex flex-wrap items-end gap-3">
         {{ csrf_field() }}
         <input type="hidden" name="_method" value="PATCH">
         <label class="flex min-w-0 flex-1 flex-col gap-1 font-mono text-2xs text-mist">
@@ -18,21 +18,24 @@
     </form>
     <div class="flex flex-wrap gap-4 font-mono text-2xs text-mist">
         <a href="/teams" class="text-ink">Team</a>
-        <a href="/tenants" class="text-ink">Tenants</a>
-        <a href="/applications" class="text-ink">Applications</a>
-        <a href="/team-records" class="text-ink">Records</a>
-        {% if role_name == "owner" or role_name == "member" %}
-            <a href="/memberships" class="text-ink">People</a>
+        <a href="/account" class="text-ink">Account</a>
+        {% if role_name == "director" or role_name == "member" %}
+            <a href="/admin" class="text-ink">Admin</a>
+            <a href="/admin/applications" class="text-ink">Applications</a>
+            <a href="/admin/tenants" class="text-ink">Tenants</a>
+            <a href="/admin/projects" class="text-ink">Projects</a>
+            <a href="/admin/team-records" class="text-ink">Records</a>
+            <a href="/admin/memberships" class="text-ink">People</a>
         {% endif %}
-        {% if role_name == "owner" %}
-            <a href="/invitations" class="text-ink">Invitations</a>
-            <a href="/teams/{{ team_slug }}/edit" class="text-ink">Settings</a>
+        {% if role_name == "director" %}
+            <a href="/admin/invitations" class="text-ink">Invitations</a>
+            <a href="/admin/team" class="text-ink">Settings</a>
         {% endif %}
-        {% if is_admin_owner %}
-            <a href="/tenant-approvals/create" class="text-ink">Approve a tenant</a>
+        {% if is_admin_director %}
+            <a href="/admin/tenant-approvals/create" class="text-ink">Approve a tenant</a>
         {% endif %}
         {% if is_operator %}
-            <a href="/admin/teams" class="text-ink">Admin</a>
+            <a href="/admin/teams" class="text-ink">Teams</a>
         {% endif %}
     </div>
 </nav>

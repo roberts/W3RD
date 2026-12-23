@@ -6,15 +6,15 @@
     <main class="mx-auto w-full max-w-xl px-6 py-12">
         <p class="font-mono text-2xs text-phosphor">{{ team.slug }}</p>
         <h1 class="mt-3 text-3xl font-medium tracking-tight">{{ team.name }}</h1>
-        <p class="mt-4 text-mist">{{ tenant_count }} open tenants. A new team starts empty until an owner of the admin team approves one.</p>
+        <p class="mt-4 text-mist">{{ tenant_count }} open tenants. A new team starts empty until a director approves one.</p>
         {% if team.address %}
             <p class="mt-4 font-mono text-sm text-mist">CRM address {{ team.address }}</p>
         {% endif %}
         <div class="mt-8 flex flex-wrap gap-4 font-mono text-2xs">
-            <a href="/tenants" class="text-phosphor">Tenants</a>
-            <a href="/team-records" class="text-phosphor">Records</a>
-            {% if role_name == "owner" %}
-                <a href="/teams/{{ team.slug }}/edit" class="text-phosphor">Settings</a>
+            <a href="/admin/tenants" class="text-phosphor">Tenants</a>
+            <a href="/admin/team-records" class="text-phosphor">Records</a>
+            {% if role_name == "director" %}
+                <a href="/admin/team" class="text-phosphor">Settings</a>
             {% endif %}
         </div>
     </main>

@@ -1,0 +1,40 @@
+{% extends "layouts.app" %}
+
+{% block title %}Project{% endblock %}
+
+{% block content %}
+    <main class="mx-auto w-full max-w-xl px-6 py-12">
+        <h1 class="text-3xl font-medium tracking-tight">Project</h1>
+        <form method="post" action="{% if project %}/admin/projects/{{ project.id }}{% else %}/admin/projects{% endif %}" class="mt-8 flex flex-col gap-5">
+            {{ csrf_field() }}
+            {% if project %}<input type="hidden" name="_method" value="PATCH">{% endif %}
+            <label class="flex flex-col gap-1 text-sm">Name <input name="name" value="{{ old('name', project.name if project else '') }}" required class="border border-phosphor/30 bg-void px-3 py-2"></label>
+            <label class="flex flex-col gap-1 text-sm">Short name <input name="slug" value="{{ old('slug', project.slug if project else '') }}" required class="border border-phosphor/30 bg-void px-3 py-2">{% if error("slug") %}<span class="font-mono text-2xs text-phosphor">{{ error("slug") }}</span>{% endif %}</label>
+            <label class="flex flex-col gap-1 text-sm">Contact <input name="contact_name" value="{{ old('contact_name', project.contact_name if project else '') }}" required class="border border-phosphor/30 bg-void px-3 py-2"></label>
+            <label class="flex flex-col gap-1 text-sm">Email <input name="contact_email" type="email" value="{{ old('contact_email', project.contact_email if project else '') }}" required class="border border-phosphor/30 bg-void px-3 py-2"></label>
+            <label class="flex flex-col gap-1 text-sm">GitHub <input name="github_repo" value="{{ old('github_repo', project.github_repo if project else '') }}" class="border border-phosphor/30 bg-void px-3 py-2">{% if error("github_repo") %}<span class="font-mono text-2xs text-phosphor">{{ error("github_repo") }}</span>{% endif %}</label>
+            <label class="flex flex-col gap-1 text-sm">Description <textarea name="description" class="border border-phosphor/30 bg-void px-3 py-2">{{ old('description', project.description if project else '') }}</textarea></label>
+            <label class="flex flex-col gap-1 text-sm">Constitution <textarea name="constitution" class="border border-phosphor/30 bg-void px-3 py-2">{{ old('constitution', project.constitution if project else '') }}</textarea></label>
+            <label class="flex flex-col gap-1 text-sm">MVP <textarea name="mvp_requirements" class="border border-phosphor/30 bg-void px-3 py-2">{{ old('mvp_requirements', project.mvp_requirements if project else '') }}</textarea></label>
+            <label class="flex flex-col gap-1 text-sm">Target <input name="target_on" value="{{ old('target_on', project.target_on if project else '') }}" class="border border-phosphor/30 bg-void px-3 py-2"></label>
+            {% if tenants %}
+                <label class="flex flex-col gap-1 text-sm">Tenant
+                    <select name="tenant_id" class="border border-phosphor/30 bg-void px-3 py-2">
+                        <option value="">No tenant</option>
+                        {% for tenant in tenants %}
+                            <option value="{{ tenant.id }}" {% if project and project.tenant_id == tenant.id %}selected{% endif %}>{{ tenant.name }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+            {% endif %}
+            <label class="flex flex-col gap-1 text-sm">Status
+                <select name="status" class="border border-phosphor/30 bg-void px-3 py-2">
+                    <option value="active">active</option>
+                    <option value="paused">paused</option>
+                    <option value="delivered">delivered</option>
+                </select>
+            </label>
+            <button type="submit" class="w-fit border border-phosphor/40 px-4 py-2 font-mono text-sm text-phosphor">Save project</button>
+        </form>
+    </main>
+{% endblock %}

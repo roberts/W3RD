@@ -4,17 +4,17 @@
             <span>{{ person.name }} <span class="text-mist">{{ person.email }}</span></span>
             <span class="font-mono text-2xs text-mist">{{ person.role_name }}</span>
             {% if can_administer %}
-                <form method="post" action="/memberships/{{ person.user_id }}" hx-post="/memberships/{{ person.user_id }}" hx-target="#roster" hx-swap="outerHTML" class="flex items-center gap-2">
+                <form method="post" action="/admin/memberships/{{ person.user_id }}" hx-post="/admin/memberships/{{ person.user_id }}" hx-target="#roster" hx-swap="outerHTML" class="flex items-center gap-2">
                     {{ csrf_field() }}
                     <input type="hidden" name="_method" value="PATCH">
                     <select name="role_name" class="border border-phosphor/30 bg-void px-2 py-1 text-sm">
-                        <option value="owner" {% if person.role_name == "owner" %}selected{% endif %}>owner</option>
+                        <option value="director" {% if person.role_name == "director" %}selected{% endif %}>director</option>
                         <option value="member" {% if person.role_name == "member" %}selected{% endif %}>member</option>
                         <option value="intern" {% if person.role_name == "intern" %}selected{% endif %}>intern</option>
                     </select>
                     <button type="submit" class="font-mono text-2xs text-phosphor">Save role</button>
                 </form>
-                <form method="post" action="/memberships/{{ person.user_id }}" hx-post="/memberships/{{ person.user_id }}" hx-target="#roster" hx-swap="outerHTML">
+                <form method="post" action="/admin/memberships/{{ person.user_id }}" hx-post="/admin/memberships/{{ person.user_id }}" hx-target="#roster" hx-swap="outerHTML">
                     {{ csrf_field() }}
                     <input type="hidden" name="_method" value="DELETE">
                     <button type="submit" class="font-mono text-2xs text-mist">Remove</button>

@@ -88,7 +88,7 @@ impl InvitationPolicy {
         Ok(if crate::actions::tenancy::can_invite(user, team_id).await? {
             Access::allow()
         } else {
-            Access::deny("Only an owner can invite.")
+            Access::deny("Only a director can invite.")
         })
     }
 

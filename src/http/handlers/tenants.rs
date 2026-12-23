@@ -23,6 +23,7 @@ pub struct TenantChanges {
     github_repo: Option<String>,
     step_one_choices: Option<String>,
     step_two_choices: Option<String>,
+    priority: Option<i32>,
 }
 
 pub async fn index(_user: Authenticated<User>) -> laravel::Result<View> {
@@ -42,10 +43,12 @@ pub async fn edit(user: Authenticated<User>, tenant: Tenant) -> laravel::Result<
 
     let step_one_document = json_document(tenant.step_one_choices.as_ref());
     let step_two_document = json_document(tenant.step_two_choices.as_ref());
+    let show_priority = tenancy::can_see_priority(&user).await?;
+    let edit_priority = tenancy::can_edit_priority(&user).await?;
 
     Ok(view(
         "tenants.edit",
-        data! { tenant, step_one_document, step_two_document },
+        data! { tenant, step_one_document, step_two_document, show_priority, edit_priority },
     ))
 }
 
@@ -55,6 +58,17 @@ pub async fn update(
     Valid(input): Valid<TenantChanges>,
 ) -> laravel::Result<Redirect> {
     user.authorize(TenantPolicy::update, &tenant).await?;
+    if input.priority.is_some() && !tenancy::can_edit_priority(&user).await? {
+        return Err(tenancy::invalid(
+            "priority",
+            "Only a director of W3RD frens can change priority.",
+        ));
+    }
+    if let Some(priority) = input.priority
+        && !(1..=100).contains(&priority)
+    {
+        return Err(tenancy::invalid("priority", "Enter a priority from 1 to 100."));
+    }
     let input = new_tenant(tenant.team_id, input)?;
     let tenant = tenancy::update_tenant(&user, tenant, input).await?;
 
@@ -78,6 +92,7 @@ fn new_tenant(team_id: i64, input: TenantChanges) -> laravel::Result<NewTenant> 
         github_repo: input.github_repo,
         step_one_choices: parse_choices("step_one_choices", input.step_one_choices)?,
         step_two_choices: parse_choices("step_two_choices", input.step_two_choices)?,
+        priority: input.priority,
     })
 }
 

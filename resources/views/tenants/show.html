@@ -10,11 +10,11 @@
         {% if tenant.github_repo %}
             <p class="mt-2 font-mono text-sm text-mist">{{ tenant.github_repo }}</p>
         {% endif %}
-        {% if role_name == "owner" %}
+        {% if role_name == "director" %}
             <div class="mt-8 flex gap-4 font-mono text-2xs">
-                <a href="/tenants/{{ tenant.id }}/edit" class="text-phosphor">Edit tenant</a>
+                <a href="/admin/tenants/{{ tenant.id }}/edit" class="text-phosphor">Edit tenant</a>
             </div>
-            <form method="post" action="/tenants/{{ tenant.id }}" class="mt-8">
+            <form method="post" action="/admin/tenants/{{ tenant.id }}" class="mt-8">
                 {{ csrf_field() }}
                 <input type="hidden" name="_method" value="DELETE">
                 <button type="submit" class="font-mono text-2xs text-mist">Close tenant</button>
